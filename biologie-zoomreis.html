@@ -155,6 +155,45 @@ table.t tr:nth-child(even) td{background:var(--pl2)}
 .graphs figcaption{font-weight:650;color:var(--p);font-size:14px;margin:2px 4px 4px}
 .graphs svg{max-height:none}
 .gtxt{font:500 12px system-ui,sans-serif;fill:#5f5578}
+
+/* view switch + player */
+.vsw{display:flex;gap:4px;background:var(--pl);padding:3px;border-radius:12px}
+.vsw:empty{display:none}
+.vsw button{border:none;background:none;color:var(--p);padding:5px 10px;border-radius:9px;font-size:13px;font-weight:600}
+.vsw button.on{background:#fff;box-shadow:0 1px 4px rgba(60,30,120,.18)}
+.player{display:flex;flex-direction:column;gap:8px;padding:4px 12px 12px;min-height:100%}
+.pstage svg{width:100%;height:auto;max-height:56vh;display:block;border-radius:14px;background:#fff}
+.pcap{display:flex;gap:12px;align-items:flex-start;background:linear-gradient(135deg,#f3edff,#fdf0f6);border-radius:14px;padding:10px 14px;min-height:62px}
+.pcap b{color:var(--p);font-size:16px}
+.pnum{flex:none;width:34px;height:34px;border-radius:50%;background:var(--p);color:#fff;display:grid;place-items:center;font-weight:800}
+.pctrl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--p)}
+.pctrl select{border:1.5px solid var(--line);border-radius:10px;padding:6px;font:inherit;color:var(--p)}
+.pctrl .btn{margin:0}
+.btn.ghost.on{background:var(--p);color:#fff}
+.pchips{display:flex;gap:6px;flex-wrap:wrap}
+.pchips button{border:1.5px solid var(--line);background:#fff;color:var(--muted);border-radius:999px;padding:4px 10px;font-size:12.5px}
+.pchips button.on{border-color:var(--p);color:#fff;background:var(--p)}
+.steplist{padding-left:0;list-style:none;margin:6px 0;counter-reset:st}
+.steplist li{position:relative;padding:8px 10px 8px 40px;border-radius:12px;margin:4px 0;cursor:pointer;font-size:14px;counter-increment:st}
+.steplist li::before{content:counter(st);position:absolute;left:8px;top:8px;width:24px;height:24px;border-radius:50%;background:var(--pl);color:var(--p);display:grid;place-items:center;font-weight:800;font-size:12.5px}
+.steplist li.now{background:var(--pink)}
+.steplist li.now::before{background:var(--pinkb);color:#fff}
+.steplist li span{color:var(--muted)}
+.photo{position:relative;padding:6px 12px 12px}
+.photo svg{width:100%;height:auto;max-height:64vh;display:block;border-radius:14px;background:#111}
+.credit{font-size:11.5px;color:var(--muted);margin-top:4px}
+.zone{fill:rgba(255,255,255,0);stroke:rgba(255,255,255,.0);stroke-width:3;transition:all .2s}
+.hot:hover .zone,.hot:focus .zone{fill:rgba(255,213,79,.28);stroke:#ffd54f}
+.hot.sel .zone{fill:rgba(124,77,255,.25);stroke:#b388ff}
+.hot.ok .zone{fill:rgba(76,175,80,.3);stroke:#66bb6a}
+.hot.bad .zone{fill:rgba(229,57,53,.3);stroke:#ef5350}
+.hot.reveal .zone{fill:rgba(255,179,0,.35);stroke:#ffb300}
+.photo .lt{fill:#fff;stroke:rgba(20,10,40,.85);font-size:var(--fs);stroke-width:var(--sw)}
+.photo .zone{stroke-width:var(--lw)}
+.photo .ll{stroke:#fff;stroke-width:var(--lw)}
+.photo .ld{fill:#fff}
+@media (max-width:900px){ .vsw{order:5;width:100%} .vsw button{flex:1} .pstage svg{max-height:48vh} }
 @media (max-width:900px){
   body{height:auto;min-height:100%}
   main{grid-template-columns:1fr;padding:10px}
@@ -193,7 +232,7 @@ table.t tr:nth-child(even) td{background:var(--pl2)}
 </div>
 <main>
   <section id="stage">
-    <div class="stagehead"><span class="lvl" id="lvl"></span><h1 id="title"></h1><span class="hint" id="hint"></span></div>
+    <div class="stagehead"><span class="lvl" id="lvl"></span><h1 id="title"></h1><div class="vsw" id="vsw"></div><span class="hint" id="hint"></span></div>
     <div id="view"></div>
     <div id="toast"></div>
   </section>
@@ -1535,9 +1574,562 @@ molScreen('m_enzym','Enzymen',[
   info:()=>`<div class="card"><h2>ATP-ADP-cyclus</h2><ul><li><b>ADP + Pi → ATP</b> door <b>ATP-synthase</b> (anabool), met energie uit de <b>celademhaling</b> in het mitochondrion.</li><li><b>ATP → ADP + Pi</b>: energie komt vrij voor de cel.</li></ul><div class="note">Mitochondrion = energiefabriek: celademhaling → ATP.</div></div>`}
 ]);
 /* =====================================================================
+   ANIMATIESPELER  (▶ In actie)
+   ===================================================================== */
+const ANIMS = {};
+const EZ=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const LR=(a,b,u)=>a+(b-a)*u;
+const PT=(a,b,u)=>[LR(a[0],b[0],u),LR(a[1],b[1],u)];
+const QB2=(p0,p1,p2,u)=>PT(PT(p0,p1,u),PT(p1,p2,u),u);
+const f2=n=>(+n).toFixed(2);
+const CL=(v,a,b)=>Math.max(a,Math.min(b,v));
+function TR(el,x,y,s,r){ if(el) el.setAttribute('transform',`translate(${f1(x)},${f1(y)})${s!=null?` scale(${f2(Math.max(0.001,s))})`:''}${r?` rotate(${f1(r)})`:''}`); }
+function OP(el,o){ if(el) el.setAttribute('opacity',f2(CL(o,0,1))); }
+function SA(el,a){ if(el) for(const k in a) el.setAttribute(k,a[k]); }
+/* herbruikbare tekenstukjes */
+const VES=(id,r,fill,inner)=>`<g id="${id}"><circle r="${r}" fill="${fill||'rgba(255,255,255,.55)'}" stroke="#7e57c2" stroke-width="5"/><circle r="${r-3}" fill="none" stroke="#efe5ff" stroke-width="1.5"/>${inner||''}</g>`;
+const PROT=(c1,c2)=>`<path d="M-9,-3 C-9,-11 2,-12 7,-6 C12,0 6,10 -1,9 C-8,8 -9,4 -9,-3Z" fill="${c1||'#f06292'}" stroke="${c2||'#ad1457'}" stroke-width="1.5"/>`;
+const SUGAR=`<g class="sug"><path d="M0,-8 l0,-10 l-6,-6 M0,-18 l6,-6" stroke="#2e7d32" stroke-width="2" fill="none"/><circle cx="0" cy="-18" r="3.4" fill="#81c784"/><circle cx="-6" cy="-24" r="3.4" fill="#81c784"/><circle cx="6" cy="-24" r="3.4" fill="#81c784"/></g>`;
+const ENZ=(c)=>`<path d="M0,0 m-8,0 a8,8 0 1,1 16,0 l-8,0 z" fill="${c||'#f57f17'}" stroke="#e65100" stroke-width="1.2"/>`;
+const PILL=(t,c,tc)=>`<rect x="-24" y="-12" width="48" height="24" rx="12" fill="${c}"/><text y="5" text-anchor="middle" style="font:800 12px system-ui;fill:${tc||'#fff'}">${t}</text>`;
+const CYTO_BG=`<rect width="1000" height="560" fill="url(#gCyto)"/>${Array.from({length:70},(_,i)=>`<circle cx="${(i*137)%1000}" cy="${(i*89)%560}" r="1.6" fill="#e3b8cf" opacity=".6"/>`).join('')}`;
+function memH(y,x0,x1){ let s=`<rect x="${x0}" y="${y-14}" width="${x1-x0}" height="28" fill="#fff3d6"/>`; for(let x=x0+6;x<x1;x+=14){ s+=`<circle cx="${x}" cy="${y-11}" r="5.5" fill="#7e57c2"/><circle cx="${x}" cy="${y+11}" r="5.5" fill="#7e57c2"/>`; } return s; }
+
+function mountPlayer(box, key){
+  const A=ANIMS[key]; const steps=A.steps; const total=steps.reduce((s,x)=>s+x.d,0);
+  box.innerHTML=`<div class="player"><div class="pstage">${msvg(A.svg(),A.vb||'0 0 1000 560')}</div>
+   <div class="pcap"><div class="pnum" id="pNum">1</div><div><b id="pT"></b><div id="pX"></div></div></div>
+   <div class="pctrl"><button class="btn sm ghost" id="pPrev" title="Vorige stap">⏮</button><button class="btn sm" id="pPlay" title="Afspelen / pauze">⏸ Pauze</button><button class="btn sm ghost" id="pNext" title="Volgende stap">⏭</button>
+   <input type="range" id="pScrub" min="0" max="1000" value="0" aria-label="Tijdlijn"><select id="pSpeed" aria-label="Snelheid"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
+   <button class="btn sm ghost on" id="pLoop" title="Herhalen">🔁</button></div>
+   <div class="pchips">${steps.map((s,i)=>`<button data-k="${i}" title="${s.t.replace(/"/g,'')}">${i+1}. ${s.t}</button>`).join('')}</div></div>`;
+  const q=s=>box.querySelector(s), root=q('svg');
+  const ctx={ $:id=>root.querySelector('#'+id), root, mem:{} };
+  if(A.init) A.init(ctx);
+  let t=0, playing=true, speed=1, loopOn=true, lastK=-1, scrubbing=false;
+  const startOf=k=>steps.slice(0,k).reduce((s,x)=>s+x.d,0);
+  const where=()=>{ let acc=0; for(let k=0;k<steps.length;k++){ if(t<acc+steps[k].d||k===steps.length-1) return [k,CL((t-acc)/steps[k].d,0,1)]; acc+=steps[k].d; } };
+  const draw=now=>{ const [k,u]=where(); A.frame(ctx,k,u,t,now);
+    if(k!==lastK){ lastK=k; q('#pNum').textContent=k+1; q('#pT').textContent=steps[k].t; q('#pX').innerHTML=steps[k].x;
+      box.querySelectorAll('.pchips button').forEach((b,i)=>b.classList.toggle('on',i===k));
+      document.querySelectorAll('#panel [data-step]').forEach(li=>li.classList.toggle('now',+li.dataset.step===k)); }
+    if(!scrubbing) q('#pScrub').value=Math.round(t/total*1000); };
+  const setPlay=p=>{ playing=p; q('#pPlay').textContent=p?'⏸ Pauze':'▶ Afspelen'; };
+  q('#pPlay').onclick=()=>{ if(!playing&&t>=total) t=0; setPlay(!playing); };
+  q('#pPrev').onclick=()=>{ const [k,u]=where(); t=startOf(u<.15&&k>0?k-1:k)+.001; };
+  q('#pNext').onclick=()=>{ const [k]=where(); t=k<steps.length-1?startOf(k+1)+.001:0; };
+  q('#pScrub').oninput=e=>{ scrubbing=true; t=e.target.value/1000*total; setPlay(false); };
+  q('#pScrub').onchange=()=>{ scrubbing=false; };
+  q('#pSpeed').onchange=e=>speed=+e.target.value;
+  q('#pLoop').onclick=e=>{ loopOn=!loopOn; e.currentTarget.classList.toggle('on',loopOn); };
+  box.querySelectorAll('.pchips button').forEach(b=>b.onclick=()=>{ t=startOf(+b.dataset.k)+.001; });
+  window.__playerStep=k=>{ t=startOf(k)+.001; };
+  loop((dt,now)=>{ if(playing){ t+=dt/1000*speed; if(t>=total){ if(loopOn) t=0; else { t=total-.0001; setPlay(false); } } } draw(now); });
+  draw(performance.now());
+}
+function animPanel(key,title){
+  const A=ANIMS[key];
+  return `<div class="card"><h2>▶ ${title||A.title}</h2><p class="muted">Bekijk de animatie of klik op een stap.</p><ol class="steplist">${A.steps.map((s,i)=>`<li data-step="${i}" onclick="window.__playerStep&&__playerStep(${i})"><b>${s.t}</b><br><span>${s.x}</span></li>`).join('')}</ol></div>`;
+}
+/* =====================================================================
+   ANIMATIES PER ORGANEL / THEMA
+   ===================================================================== */
+const PH=(k,u,k0)=>k<k0?0:k>k0?1:u;
+const WOB=(now,i,a)=>Math.sin(now/600+i*1.7)*(a||2);
+
+/* ---------- CELKERN ---------- */
+ANIMS.kern={title:'De celkern in actie',steps:[
+ {d:5,t:'DNA in de kern',x:'In de kern ligt het DNA als <b>chromatine</b> (DNA rond eiwitten). De kern is de <b>drager van de genetische informatie</b>: het directiekantoor van de cel.'},
+ {d:4,t:'De nucleolus maakt bouwstenen',x:'De <b>nucleolus</b> maakt de <b>bouwstenen van ribosomen</b>: een kleine en een grote subeenheid.'},
+ {d:5,t:'Door de kernporiën naar buiten',x:'De bouwstenen verlaten de kern via de <b>kernporiën</b> in het <b>dubbele kernmembraan</b>.'},
+ {d:5,t:'Een ribosoom in het cytoplasma',x:'In het cytoplasma vormen 2 subeenheden samen een <b>ribosoom</b>. Het ribosoom maakt een proteïne (keten van aminozuren).'},
+ {d:9,t:'Zelfde DNA, ander deel actief',x:'Elke cel heeft <b>hetzelfde DNA</b>, maar per celtype is een <b>ander deel actief</b>. Zo ontstaan gespecialiseerde cellen.'}],
+ svg(){ const cx=300,cy=250,R=190; let pores=''; [-60,-30,0,30,60,150,180,210].forEach(a=>{ const r=a*Math.PI/180,x=cx+(R-4)*Math.cos(r),y=cy+(R-4)*Math.sin(r); pores+=`<rect x="${f1(x-5)}" y="${f1(y-9)}" width="10" height="18" fill="#f3ecff" transform="rotate(${a} ${f1(x)} ${f1(y)})"/>`; });
+  let sub=''; for(let i=0;i<3;i++) sub+=`<g id="s${i}" opacity="0"><ellipse rx="11" ry="8" fill="#b39ddb" stroke="#4527a0" stroke-width="1.5"/></g><g id="l${i}" opacity="0"><ellipse rx="16" ry="12" fill="#7e57c2" stroke="#4527a0" stroke-width="1.5"/></g>`;
+  let chain=''; for(let j=0;j<10;j++) chain+=`<circle id="b${j}" cx="${745+j*19}" cy="${f1(270+Math.sin(j)*7)}" r="7" fill="${['#f48fb1','#90caf9','#a5d6a7','#ffe082','#ce93d8'][j%5]}" stroke="#4a148c" stroke-width="1" opacity="0"/>`;
+  let bar=''; for(let i=0;i<12;i++) bar+=`<rect id="g${i}" x="${100+i*66}" y="490" width="60" height="26" rx="6" fill="#d1c4e9" stroke="#7e57c2"/>`;
+  return `${CYTO_BG}<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#gKern)" stroke="#4527a0" stroke-width="7"/><circle cx="${cx}" cy="${cy}" r="${R-12}" fill="none" stroke="#6a4fc0" stroke-width="5"/>${pores}
+   <g id="chr">${['M190,200 q20,-40 50,-10 t50,0 t40,20','M170,300 q30,30 60,0 t60,10 t50,-20','M260,360 q20,-30 50,-5 t50,10','M380,170 q-10,40 20,60 t10,50','M210,140 q30,10 40,40'].map((d,i)=>`<path id="c${i}" d="${d}" fill="none" stroke="#4a148c" stroke-width="4" stroke-linecap="round"/>`).join('')}</g>
+   <circle id="nucl" cx="320" cy="230" r="42" fill="#4527a0"/><circle cx="308" cy="218" r="12" fill="#6a4fc0"/>
+   <g transform="translate(600,90)"><circle r="62" fill="#fff" stroke="#4b2a91" stroke-width="2.5"/><g id="dnaRot">${[0,1,2,3].map(i=>`<circle cx="${-36+i*24}" cy="${i%2?8:-8}" r="11" fill="#ce93d8" stroke="#6a1b9a" stroke-width="1.5"/>`).join('')}<path d="M-56,4 C-44,-26 -30,30 -16,-4 S10,26 22,-6 S46,22 56,-4" fill="none" stroke="#4a148c" stroke-width="3"/></g></g>
+   ${lab(600,152,600,172,'DNA rond eiwitten','middle','s')}
+   ${sub}${chain}
+   <g id="dnaBar" opacity=".35">${bar}<text x="100" y="478" class="cap">DNA (zelfde in elke cel)</text><text id="ctype" x="900" y="478" text-anchor="end" class="capl"></text></g>
+   ${lab(440,120,500,40,'Dubbel kernmembraan','start','s')}${lab(475,155,560,210,'Kernporie','start','s')}${lab(330,230,400,330? 0:0,'','start')}`.replace(/<line class="ll" x1="330"[^]*?<\/text>/,'')+`${lab(345,210,420,120? 0:0,'','start')}`.replace(/<line class="ll" x1="345"[^]*?<\/text>/,'')+`${txt(320,300,'nucleolus','small')}${txt(850,60,'cytoplasma','cap')}`; },
+ frame(c,k,u,t,now){
+  for(let i=0;i<5;i++) TR(c.$('c'+i),WOB(now,i,3),WOB(now,i+3,2));
+  TR(c.$('dnaRot'),0,0,1,(now/40)%360*0);
+  c.$('dnaRot').setAttribute('transform',`rotate(${f1(Math.sin(now/900)*10)})`);
+  const nuc=[320,230], pore=[-30,0,30].map(a=>[300+186*Math.cos(a*Math.PI/180),250+186*Math.sin(a*Math.PI/180)]);
+  const out=[[560,140],[585,250],[560,360]], tgt=[[700,150],[720,265],[700,380]];
+  for(let i=0;i<3;i++){
+    const s=c.$('s'+i), l=c.$('l'+i); const off=i*.12;
+    const p1=CL((PH(k,u,1)-off)/(1-off),0,1);
+    let pS=[nuc[0]-14+i*14,nuc[1]-20], pL=[nuc[0]-14+i*14,nuc[1]+18];
+    const p2=PH(k,u,2), p3=PH(k,u,3);
+    if(p2>0){ const e=EZ(p2); const a=e<.5?PT(pS,pore[i],e*2):PT(pore[i],out[i],e*2-1); const b=e<.5?PT(pL,pore[i],e*2):PT(pore[i],[out[i][0],out[i][1]+26],e*2-1); pS=a; pL=b; }
+    if(p3>0){ const e=EZ(p3); pS=PT(pS,[tgt[i][0],tgt[i][1]-11],e); pL=PT(pL,[tgt[i][0],tgt[i][1]+6],e); }
+    TR(s,pS[0],pS[1],.4+.6*p1); TR(l,pL[0],pL[1],.4+.6*p1); OP(s,p1); OP(l,p1);
+  }
+  const p3=PH(k,u,3); for(let j=0;j<10;j++) OP(c.$('b'+j), CL(p3*14-3-j,0,1));
+  const sets={zenuwcel:[1,4,7],spiercel:[2,5,9],darmcel:[0,6,10],zaadcel:[3,8,11]}, names=Object.keys(sets);
+  const p4=PH(k,u,4); OP(c.$('dnaBar'), k===4?1:.35);
+  const idx=k===4?Math.min(3,Math.floor(u*4)):-1;
+  for(let i=0;i<12;i++){ const on=idx>=0&&sets[names[idx]].includes(i); SA(c.$('g'+i),{fill:on?'#ffca28':'#d1c4e9',stroke:on?'#ff6f00':'#7e57c2','stroke-width':on?3:1}); }
+  c.$('ctype').textContent= idx>=0?`${names[idx]}: deze delen zijn actief`:''; void p4;
+ }};
+
+/* ---------- RIBOSOOM ---------- */
+ANIMS.ribosoom={title:'Het ribosoom maakt een proteïne',steps:[
+ {d:4,t:'Twee subeenheden',x:'Een ribosoom bestaat uit <b>2 subeenheden</b> (ribosomale eiwitten + rRNA). Ze komen samen. Een ribosoom heeft <b>geen membraan</b>.'},
+ {d:7,t:'Aminozuren worden gekoppeld',x:'Het ribosoom koppelt <b>aminozuren</b> aan elkaar met <b>peptidebindingen</b> (condensatie: water komt vrij). Zo groeit de keten.'},
+ {d:6,t:'Het eiwit plooit',x:'De keten (<b>primaire structuur</b>) plooit tot een <b>secundaire</b> en daarna een <b>tertiaire</b> structuur. Functioneel = tertiair en quaternair.'},
+ {d:6,t:'Vrij of reticulair',x:'<b>Vrije</b> ribosomen liggen in het cytosol. <b>Reticulaire</b> ribosomen zitten op het <b>ruw ER</b> en duwen hun eiwit in het lumen.'},
+ {d:5,t:'Bij alle cellen',x:'Ribosomen komen voor bij <b>ALLE cellen</b>: prokaryoten, dieren en planten. Bijnaam: de <b>arbeider</b>.'}],
+ svg(){ let aa=''; for(let j=0;j<12;j++) aa+=`<g id="a${j}"><circle r="10" fill="${['#f48fb1','#90caf9','#a5d6a7','#ffe082','#ce93d8','#ffab91'][j%6]}" stroke="#4a148c" stroke-width="1.3"/></g>`;
+  let w=''; for(let j=0;j<4;j++) w+=`<g id="w${j}" opacity="0"><circle r="11" fill="#bbdefb" stroke="#1565c0" stroke-width="2"/><text y="4" text-anchor="middle" style="font:700 9px system-ui;fill:#0d47a1">H₂O</text></g>`;
+  return `${CYTO_BG}<g id="sm"><path d="M-70,-10 C-70,-45 -20,-60 15,-55 C55,-55 75,-35 72,-10 C68,10 30,14 0,12 C-35,14 -70,10 -70,-10Z" fill="#b39ddb" stroke="#4527a0" stroke-width="3"/></g>
+   <g id="lg"><path d="M-95,40 C-100,-20 -40,-40 10,-35 C70,-40 105,-10 100,45 C95,100 40,115 0,112 C-50,115 -92,95 -95,40Z" fill="#7e57c2" stroke="#4527a0" stroke-width="3"/><path d="M-50,20 q25,-18 45,8 t45,0 M-40,70 q25,10 45,-10 t50,4" fill="none" stroke="#d1c4e9" stroke-width="3"/></g>
+   ${aa}${w}<g id="fold" opacity="0"><path id="foldP" fill="none" stroke="#ec407a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g>
+   <g id="view4" opacity="0"><rect x="560" y="300" width="420" height="230" rx="18" fill="#fff" stroke="#d9cdf1"/>${memH(430,570,970)}<text x="770" y="330" text-anchor="middle" class="cap">reticulair: op het ruw ER</text><text x="770" y="515" text-anchor="middle" class="small">lumen van het RER</text>
+     ${[640,770,900].map((x,i)=>`<g transform="translate(${x},400)"><ellipse rx="22" ry="14" fill="#7e57c2"/><ellipse cy="-14" rx="15" ry="9" fill="#b39ddb"/></g><circle id="rq${i}" cx="${x}" cy="460" r="7" fill="#ec407a"/>`).join('')}</g>
+   <g id="view5" opacity="0">${[['bacterie',150,'#bcaaa4'],['dierlijke cel',500,'#f8bbd0'],['plantencel',850,'#c8e6c9']].map(([n,x,col])=>`<g transform="translate(${x},420)"><rect x="-120" y="-80" width="240" height="160" rx="${n==='bacterie'?80:n==='plantencel'?10:70}" fill="${col}" stroke="#4b2a91" stroke-width="3"/>${Array.from({length:14},(_,i)=>`<circle class="rgl" cx="${-90+(i*47)%180}" cy="${-55+(i*31)%110}" r="5" fill="#4a148c"/>`).join('')}<text y="105" text-anchor="middle" class="cap">${n} ✓</text></g>`).join('')}</g>
+   <text id="rlbl" x="500" y="40" text-anchor="middle" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  const C=[330,250]; const p0=EZ(PH(k,u,0));
+  const show12=k<=2; OP(c.$('sm'),k<4?1:0); OP(c.$('lg'),k<4?1:0);
+  TR(c.$('sm'),LR(C[0]-220,C[0],p0),LR(C[1]-160,C[1]-40,p0)); TR(c.$('lg'),LR(C[0]+200,C[0],p0),LR(C[1]+170,C[1]+10,p0));
+  const p1=PH(k,u,1), n=Math.floor(p1*12);
+  for(let j=0;j<12;j++){ const g=c.$('a'+j); let x,y,o=1;
+    const inChain = j<n || k>1; const partial = (j===n && k===1) ? (p1*12-n) : 0;
+    const chainPos=[C[0]+110+j*24, C[1]+30+Math.sin(j*.9)*8];
+    if(!inChain){ const hold=[C[0]+330+((j*53)%120), 90+((j*71)%380)]; const xy=PT(hold,[C[0]+80,C[1]+30],EZ(partial)); x=xy[0]+WOB(now,j,4); y=xy[1]+WOB(now,j+5,4); }
+    else { x=chainPos[0]; y=chainPos[1]; }
+    if(k>=2) o=0; if(k===0) o=.9; OP(g,show12?o:0); TR(g,x,y); }
+  for(let j=0;j<4;j++){ const g=c.$('w'+j); const ph=(p1*12-j*3); const v=k===1&&ph>0&&ph<3; OP(g,v?1-ph/3:0); TR(g,C[0]+120+j*70,C[1]-20-ph*25); }
+  const p2=PH(k,u,2); OP(c.$('fold'),k===2?1:0);
+  if(k===2){ let d=''; for(let j=0;j<=60;j++){ const s=j/60; const x0=C[0]+110+s*265, y0=C[1]+30;
+      const hx=C[0]+150+s*200, hy=C[1]+30+Math.sin(s*30)*16; const bl=[C[0]+230+Math.cos(s*9)*70*(1-s*.3), C[1]+40+Math.sin(s*9)*55*(1-s*.3)];
+      const a=CL(p2*2,0,1), b=CL(p2*2-1,0,1); let x=LR(LR(x0,hx,a),bl[0],b), y=LR(LR(y0,hy,a),bl[1],b); d+=(j?'L':'M')+f1(x)+','+f1(y); }
+    c.$('foldP').setAttribute('d',d); }
+  c.$('rlbl').textContent= k===2?(p2<.5?'primair → secundair':'secundair → tertiair (functioneel)'):k===1?'aminozuren → keten (peptidebindingen)':'';
+  OP(c.$('view4'),k===3?1:0); for(let i=0;i<3;i++){ const r=c.$('rq'+i); SA(r,{cy:f1(450+((now/30+i*20)%60))}); }
+  OP(c.$('view5'),k===4?1:0); if(k===4) c.root.querySelectorAll('.rgl').forEach((e,i)=>OP(e,.5+.5*Math.sin(now/300+i)));
+ }};
+
+/* ---------- RUW ER ---------- */
+ANIMS.rer={title:'Het ruw ER in actie',steps:[
+ {d:4,t:'Ribosomen hechten aan het RER',x:'<b>Reticulaire ribosomen</b> zitten vast op het membraan van het <b>ruw ER</b>. Daardoor ziet het RER er “ruw” uit.'},
+ {d:6,t:'Eiwitsynthese in het lumen',x:'Elk ribosoom maakt een eiwit en duwt het in het <b>lumen</b> (de inhoud van de <b>cisternen</b>).'},
+ {d:4,t:'Glycoproteïnen',x:'In het RER worden sachariden aan de eiwitten gehangen: zo ontstaan <b>glycoproteïnen</b>.'},
+ {d:5,t:'Transportvesikels snoeren af',x:'Het RER vormt <b>transportvesikels</b> met de eiwitten erin.'},
+ {d:5,t:'Op weg naar het Golgi-apparaat',x:'De transportvesikels gaan naar de <b>ciszijde (import)</b> van het Golgi-apparaat.'}],
+ svg(){ let sheets=''; for(let i=0;i<3;i++){ const y=150+i*120; sheets+=`<path d="M60,${y} C250,${y-24} 450,${y+24} 640,${y} C664,${y+14} 664,${y+52} 640,${y+60} C450,${y+84} 250,${y+36} 60,${y+60} C36,${y+52} 36,${y+8} 60,${y} Z" fill="#fce4ec" stroke="#c2185b" stroke-width="6"/>`; }
+  let rib=''; for(let i=0;i<8;i++) rib+=`<g id="r${i}"><ellipse rx="12" ry="8" fill="#7e57c2"/><ellipse cy="-8" rx="8" ry="5" fill="#b39ddb"/></g>`;
+  let pr=''; for(let i=0;i<8;i++) pr+=`<g id="p${i}" opacity="0">${PROT()}<g id="sg${i}" opacity="0">${SUGAR}</g></g>`;
+  return `${CYTO_BG}${sheets}${rib}${pr}${VES('v1',22,'rgba(252,228,236,.8)','<g id="vc">'+PROT('#f06292')+'</g>')}${VES('v2',20,'rgba(252,228,236,.8)',PROT('#f06292'))}
+   <g transform="translate(900,280)"><path d="M-40,-120 Q-10,0 -40,120 M-18,-110 Q12,0 -18,110 M4,-100 Q34,0 4,100" fill="none" stroke="#1e88e5" stroke-width="13" stroke-linecap="round" opacity=".85"/><text x="-10" y="150" text-anchor="middle" class="cap">Golgi (cis)</text></g>
+   ${lab(640,180,700,120,'Cisterne','start','s')}${lab(400,270,400,40? 0:0,'','start')}`.replace(/<line class="ll" x1="400"[^]*?<\/text>/,'')+`${txt(350,555,'inhoud van de cisternen = lumen','small')}`; },
+ frame(c,k,u,t,now){
+  const ys=[150,270,390]; const pos=i=>[110+(i%4)*140, ys[Math.floor(i/4)]-6+((i%4)%2?10:0)];
+  const p0=PH(k,u,0);
+  for(let i=0;i<8;i++){ const tg=pos(i), st=[tg[0]+60+((i*37)%80), tg[1]-90]; const e=EZ(CL(p0*1.4-i*.05,0,1)); const xy=PT(st,tg,e); TR(c.$('r'+i),xy[0]+(e<1?WOB(now,i,3):0),xy[1]); OP(c.$('r'+i),.3+.7*e); }
+  const p1=PH(k,u,1), p2=PH(k,u,2), p3=PH(k,u,3), p4=PH(k,u,4);
+  for(let i=0;i<8;i++){ const tg=pos(i); const e=EZ(p1); TR(c.$('p'+i),tg[0]+e*30+WOB(now,i,1.5),tg[1]+16+e*14,.3+.7*e); OP(c.$('p'+i),p1>0?1:0); OP(c.$('sg'+i),p2); }
+  const v1=c.$('v1'), v2=c.$('v2');
+  if(p3>0&&p4===0){ const e=EZ(p3); TR(v1,LR(640,690,e),210,LR(.1,1,e)); OP(v1,1); TR(v2,LR(640,690,e),330,LR(.1,1,e)); OP(v2,1); }
+  else if(p4>0){ const e=EZ(p4); const a=QB2([690,210],[780,160],[860,240],e), b=QB2([690,330],[780,380],[860,300],e); TR(v1,a[0],a[1],1-e*.3); TR(v2,b[0],b[1],1-e*.3); OP(v1,1-CL(e*1.4-.4,0,1)); OP(v2,1-CL(e*1.4-.4,0,1)); }
+  else { OP(v1,0); OP(v2,0); }
+ }};
+
+/* ---------- GLAD ER ---------- */
+ANIMS.ger={title:'Het glad ER in actie',steps:[
+ {d:4,t:'Buisvormig, zonder ribosomen',x:'Het <b>glad ER</b> is een netwerk van <b>buisjes</b> en heeft <b>geen ribosomen</b>.'},
+ {d:6,t:'Lipiden maken',x:'Het glad ER <b>maakt lipiden</b> (bv. fosfolipiden: kop + 2 staarten).'},
+ {d:7,t:'Giftige stoffen onschadelijk maken',x:'Giftige stoffen komen het glad ER binnen en worden <b>onschadelijk gemaakt</b>.'}],
+ svg(){ const d='M80,170 C200,120 300,220 420,170 S640,150 760,190 S880,220 940,180 M120,380 C240,330 330,430 470,380 S700,360 820,400 S900,430 950,390 M300,180 C320,260 280,300 300,380 M640,170 C660,260 620,320 660,390';
+  let lip=''; for(let i=0;i<8;i++) lip+=`<g id="lp${i}" opacity="0"><circle r="7" fill="#7e57c2"/><path d="M-3,6 l-1,16 M3,6 l1,16" stroke="#f9a825" stroke-width="3"/></g>`;
+  let tox=''; for(let i=0;i<5;i++) tox+=`<g id="tx${i}"><circle r="13" id="txc${i}" fill="#e53935" stroke="#7f0000" stroke-width="2"/><text id="txt${i}" y="5" text-anchor="middle" style="font:700 13px system-ui;fill:#fff">☠</text></g>`;
+  return `${CYTO_BG}<path d="${d}" fill="none" stroke="#00695c" stroke-width="44" stroke-linecap="round"/><path id="tube" d="${d}" fill="none" stroke="#b2dfdb" stroke-width="34" stroke-linecap="round"/>${lip}${tox}${lab(420,170,420,60,'Glad ER (buisjes)','middle')}<text id="glbl" x="500" y="540" text-anchor="middle" class="capl"></text>`; },
+ init(c){ c.tube=c.$('tube'); c.len=c.tube.getTotalLength(); },
+ frame(c,k,u,t,now){
+  OP(c.$('tube'),1); c.$('tube').setAttribute('stroke-width',f1(34+Math.sin(now/500)*2));
+  const p1=PH(k,u,1);
+  for(let i=0;i<8;i++){ const g=c.$('lp'+i); const s=((i/8)+(k===1?u*.25:0))%1; const pt=c.tube.getPointAtLength(s*c.len*.45);
+    OP(g,k===1?CL(p1*3-i*.3,0,1):k>1?.6:0); TR(g,pt.x,pt.y-10); }
+  const p2=PH(k,u,2);
+  for(let i=0;i<5;i++){ const g=c.$('tx'+i); const s=CL(p2*1.3-i*.08,0,1); const st=[150+i*170,500], pt=c.tube.getPointAtLength(c.len*(.55+i*.07));
+    const xy= s<.4?PT(st,[pt.x,pt.y],EZ(s/.4)) : s<.8?[pt.x+WOB(now,i,3),pt.y] : PT([pt.x,pt.y],[st[0]+40,60],EZ((s-.8)/.2));
+    TR(g,xy[0],xy[1]); OP(g,k===2?1:0); const safe=s>.6; SA(c.$('txc'+i),{fill:safe?'#43a047':'#e53935',stroke:safe?'#1b5e20':'#7f0000'}); c.$('txt'+i).textContent=safe?'✓':'☠'; }
+  c.$('glbl').textContent=k===1?'lipiden worden gemaakt':k===2?'giftig ☠ → onschadelijk ✓':'geen ribosomen';
+ }};
+
+/* ---------- GOLGI ---------- */
+ANIMS.golgi={title:'Het Golgi-apparaat (postkantoor) in actie',steps:[
+ {d:4,t:'Transportvesikel komt aan',x:'Een <b>transportvesikel</b> van het <b>ruw ER</b> komt aan bij de <b>ciszijde</b> = <b>importzijde</b>.'},
+ {d:3,t:'Versmelten met de ciszijde',x:'Het vesikel versmelt met de eerste <b>cisterne</b>. Het eiwit zit nu in het Golgi-apparaat.'},
+ {d:6,t:'Afwerken in de cisternen',x:'Het eiwit gaat van cisterne naar cisterne en wordt <b>afgewerkt</b> (bv. de sachariden worden aangepast).'},
+ {d:4,t:'Verpakken aan de transzijde',x:'Aan de <b>transzijde</b> = <b>exportzijde</b> wordt het eiwit <b>verpakt</b> in een <b>secretievesikel</b>. Ook <b>lysosomen</b> worden hier gemaakt.'},
+ {d:5,t:'Verzenden: exocytose',x:'Het secretievesikel gaat naar het <b>celmembraan</b>, versmelt ermee en geeft het eiwit naar buiten af (<b>exocytose</b>).'},
+ {d:4,t:'Het lysosoom blijft in de cel',x:'Het <b>lysosoom</b> (blaasje met verteringseiwitten) blijft in de cel om stoffen te verteren.'}],
+ svg(){ let cis=''; for(let i=0;i<5;i++){ const x=420+i*34; cis+=`<path id="cs${i}" d="M${x},140 Q${x-60},280 ${x},420" fill="none" stroke="#0d47a1" stroke-width="24" stroke-linecap="round"/><path d="M${x},140 Q${x-60},280 ${x},420" fill="none" stroke="${['#90caf9','#7fbdf5','#6db0f0','#5ca3ea','#4b96e4'][i]}" stroke-width="16" stroke-linecap="round"/>`; }
+  let ly=''; for(let i=0;i<5;i++) ly+=`<g transform="rotate(${i*72}) translate(8,0)">${ENZ()}</g>`;
+  return `<rect width="1000" height="560" fill="url(#gCyto)"/><rect x="900" width="100" height="560" fill="#e3f2fd"/><path id="mem" fill="none" stroke="#7e57c2" stroke-width="16"/><path id="mem2" fill="none" stroke="#f3e9ff" stroke-width="5"/>
+   <path d="M60,90 C140,120 160,220 120,300 C90,380 130,450 70,520" fill="none" stroke="#c2185b" stroke-width="30"/><path d="M60,90 C140,120 160,220 120,300 C90,380 130,450 70,520" fill="none" stroke="#fce4ec" stroke-width="22"/>
+   ${cis}
+   ${VES('tv',22,'rgba(252,228,236,.85)','<g>'+PROT()+SUGAR+'</g>')}
+   <g id="cg" opacity="0"><g id="cgp">${PROT()}</g>${SUGAR}</g>
+   ${VES('sv',22,'rgba(187,222,251,.85)','<g>'+PROT('#ab47bc','#6a1b9a')+'</g>')}
+   <g id="ly" opacity="0"><circle r="22" fill="#fff59d" stroke="#f9a825" stroke-width="5"/>${ly}</g>
+   <g id="out" opacity="0">${PROT('#ab47bc','#6a1b9a')}</g>
+   ${txt(110,550,'ruw ER','cap')}${txt(395,120,'ciszijde = import','cap','end')}${txt(600,470,'transzijde = export','cap','start')}${txt(950,40,'buiten','cap')}${txt(840,40,'celmembraan','small')}
+   <text id="glb" x="500" y="540" text-anchor="middle" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  const memX=900, my=280;
+  const p0=PH(k,u,0),p1=PH(k,u,1),p2=PH(k,u,2),p3=PH(k,u,3),p4=PH(k,u,4),p5=PH(k,u,5);
+  const tv=c.$('tv'), cg=c.$('cg'), sv=c.$('sv'), ly=c.$('ly'), out=c.$('out');
+  if(k===0){ const xy=QB2([150,300],[250,200],[355,280],EZ(p0)); TR(tv,xy[0],xy[1]); OP(tv,1); } else if(k===1){ TR(tv,LR(355,372,p1),280,1-p1); OP(tv,1-p1); } else OP(tv,0);
+  OP(cg,k>=1&&k<=2||(k===3&&p3<.35)?1:0);
+  const cx=i=>420+i*34-28;
+  if(k===1) TR(cg,LR(360,cx(0),p1),280); if(k===2){ const f=EZ(p2)*4; TR(cg,cx(0)+f*34,280+Math.sin(f*Math.PI)*-10); } if(k===3) TR(cg,cx(4)+10,280);
+  c.$('cgp').querySelector('path').setAttribute('fill', k>=2? `rgb(${Math.round(LR(240,171,k>2?1:p2))},${Math.round(LR(98,71,k>2?1:p2))},${Math.round(LR(146,188,k>2?1:p2))})`:'#f06292');
+  for(let i=0;i<5;i++){ const active = (k===1&&i===0)||(k===2&&Math.min(4,Math.floor(p2*5))===i)||(k===3&&i===4); c.$('cs'+i).setAttribute('stroke',active?'#ffb300':'#0d47a1'); }
+  let cup=null;
+  if(k===3){ const e=EZ(p3); TR(sv,LR(cx(4)+30,620,e),LR(280,250,e),LR(.1,1,e)); OP(sv,1); TR(ly,LR(cx(4)+20,600,e),LR(330,390,e),LR(.1,1,e)); OP(ly,1); }
+  else if(k===4){ const e=EZ(CL(p4/.55,0,1)); const xy=QB2([620,250],[760,200],[memX-22,my],e); TR(sv,xy[0],xy[1]); OP(sv,1); TR(ly,600+WOB(now,1,4),390+WOB(now,2,4));
+     if(p4>.55){ const f=(p4-.55)/.45; OP(sv,1-f); cup=22*(1-f); TR(out,memX-10+f*70,my+Math.sin(f*3)*8); OP(out,1); } else OP(out,0); }
+  else if(k===5){ OP(sv,0); TR(ly,LR(600,520,EZ(p5)),LR(390,470,EZ(p5)),1+.06*Math.sin(now/200)); OP(ly,1); TR(out,960,my); OP(out,1); }
+  else { OP(sv,0); OP(ly,0); OP(out,0); }
+  const R=cup||0; const path= R>0.5?`M${memX},0 V${my-R-26} C${memX},${my-R} ${memX-R*1.7},${my-R} ${memX-R*1.7},${my} C${memX-R*1.7},${my+R} ${memX},${my+R} ${memX},${my+R+26} V560`:`M${memX},0 V560`;
+  c.$('mem').setAttribute('d',path); c.$('mem2').setAttribute('d',path);
+  c.$('glb').textContent=['import','versmelten','afwerken','verpakken','verzenden','lysosoom met verteringseiwitten'][k];
+ }};
+
+/* ---------- LYSOSOOM ---------- */
+ANIMS.lyso={title:'Het lysosoom (verteringsorgaan) in actie',steps:[
+ {d:4,t:'Een lysosoom ontstaat',x:'Het <b>Golgi-apparaat</b> maakt het lysosoom: een <b>blaasje met verteringseiwitten</b>.'},
+ {d:5,t:'Autofagie',x:'<b>Autofagie</b>: het lysosoom verteert <b>eigen stoffen</b> van de cel, bv. een versleten mitochondrion.'},
+ {d:4,t:'Hydrolyse',x:'De verteringseiwitten breken alles af door <b>hydrolyse</b> (water wordt gebruikt).'},
+ {d:5,t:'Heterofagie: opname van buiten',x:'<b>Heterofagie</b>: een deeltje van <b>buiten de cel</b> wordt opgenomen in een blaasje (fagocytose = endocytose).'},
+ {d:4,t:'Versmelten en verteren',x:'Een lysosoom versmelt met het blaasje en verteert het deeltje (hydrolyse).'},
+ {d:4,t:'Bruikbare stoffen',x:'De kleine bouwstenen gaan naar het cytosol. Let op: <b>enkel de dierlijke cel</b> heeft lysosomen; bij planten gebeurt afbraak in de vacuole.'}],
+ svg(){ let e1='',e2=''; for(let i=0;i<6;i++){ e1+=`<g class="e1" transform="rotate(${i*60}) translate(10,0)">${ENZ()}</g>`; e2+=`<g class="e2" transform="rotate(${i*60+30}) translate(10,0)">${ENZ()}</g>`; }
+  let frag=''; for(let i=0;i<10;i++) frag+=`<circle id="fr${i}" r="4" fill="#8d6e63" opacity="0"/>`;
+  let wat=''; for(let i=0;i<4;i++) wat+=`<g id="h${i}" opacity="0"><circle r="10" fill="#bbdefb" stroke="#1565c0" stroke-width="1.5"/><text y="3" text-anchor="middle" style="font:700 8px system-ui;fill:#0d47a1">H₂O</text></g>`;
+  return `<rect width="1000" height="560" fill="url(#gCyto)"/><rect x="910" width="90" height="560" fill="#e3f2fd"/><path id="mem" fill="none" stroke="#7e57c2" stroke-width="16"/><path id="mem2" fill="none" stroke="#f3e9ff" stroke-width="5"/>
+   <g transform="translate(120,120)"><path d="M0,-70 Q-40,0 0,70 M24,-64 Q-16,0 24,64 M48,-58 Q8,0 48,58" fill="none" stroke="#1e88e5" stroke-width="13" stroke-linecap="round"/><text x="20" y="100" text-anchor="middle" class="cap">Golgi</text></g>
+   <g id="oldm">${mito(0,0,46,22,-10)}</g>
+   <g id="L1"><circle id="L1c" r="24" fill="rgba(255,245,157,.9)" stroke="#f9a825" stroke-width="5"/>${e1}</g>
+   <g id="bac"><rect x="-26" y="-15" width="52" height="30" rx="15" fill="#bcaaa4" stroke="#5d4037" stroke-width="3"/></g>
+   <g id="fv" opacity="0"><circle r="32" fill="rgba(237,231,246,.6)" stroke="#7e57c2" stroke-width="5"/></g>
+   <g id="L2" opacity="0"><circle r="22" fill="rgba(255,245,157,.9)" stroke="#f9a825" stroke-width="5"/>${e2}</g>
+   ${frag}${wat}<text id="llb" x="480" y="540" text-anchor="middle" class="capl"></text>${txt(955,30,'buiten','cap')}`; },
+ frame(c,k,u,t,now){
+  const memX=910, my=300; const p=i=>PH(k,u,i);
+  const L1=c.$('L1'), oldm=c.$('oldm'), bac=c.$('bac'), fv=c.$('fv'), L2=c.$('L2');
+  const L1start=[175,120], mpos=[380,330];
+  if(k===0){ const e=EZ(p(0)); TR(L1,LR(L1start[0],300,e),LR(L1start[1],220,e),LR(.1,1,e)); }
+  else if(k===1){ const e=EZ(p(1)); TR(L1,LR(300,mpos[0],e),LR(220,mpos[1],e),1+e*1.2); }
+  else if(k===2){ TR(L1,mpos[0],mpos[1],2.2+.05*Math.sin(now/150)); }
+  else { TR(L1,mpos[0],mpos[1],LR(2.2,1,EZ(CL(p(3)*2,0,1)))); }
+  OP(oldm, k<1?1:k===1?1:k===2?1-p(2):0); TR(oldm,mpos[0]+WOB(now,1,2),mpos[1],k===2?1-p(2)*.8:1);
+  for(let i=0;i<4;i++){ const g=c.$('h'+i); const v=k===2||k===4; const s=((k===2?p(2):p(4))*1.5+i*.25)%1; OP(g,v?Math.sin(s*Math.PI):0); const ctr=k===2?mpos:[700,330]; TR(g,ctr[0]-60+i*40,ctr[1]-80+s*60); }
+  let R=0;
+  if(k<3){ TR(bac,960+WOB(now,2,6),180+WOB(now,3,6)); OP(bac,1); OP(fv,0); }
+  else if(k===3){ const e=EZ(p(3)); if(e<.5){ const f=e*2; TR(bac,LR(960,memX+2,f),LR(180,my,f)); R=0; } else { const f=(e-.5)*2; R=34*Math.sin(f*Math.PI*.95); const xy=[memX-f*130,my+f*30]; TR(bac,xy[0],xy[1]); if(f>.85){ OP(fv,1); TR(fv,xy[0],xy[1]); } } }
+  else if(k===4){ const e=EZ(p(4)); TR(fv,780,330); TR(bac,780,330,1-e*.85); OP(fv,1); OP(L2,1); TR(L2,LR(600,770,e),LR(150,320,e),1); }
+  else { OP(bac,0); TR(fv,780,330); }
+  if(k<4) OP(L2,k===3&&p(3)>.6?1:0), TR(L2,600,150); if(k===5){ OP(L2,0); OP(fv,1-p(5)*.5); }
+  for(let i=0;i<10;i++){ const f=c.$('fr'+i); if(k===5){ const a=i*.63; OP(f,1-p(5)*.6); TR(f,780+Math.cos(a)*p(5)*220,330+Math.sin(a)*p(5)*160); } else if(k===4&&p(4)>.5){ OP(f,1); TR(f,780+Math.cos(i)*14,330+Math.sin(i)*14); } else OP(f,0); }
+  const path=R>0.5?`M${memX},0 V${my-R-30} C${memX},${my-R} ${memX-R*1.7},${my-R} ${memX-R*1.7},${my} C${memX-R*1.7},${my+R} ${memX},${my+R} ${memX},${my+R+30} V560`:`M${memX},0 V560`;
+  c.$('mem').setAttribute('d',path); c.$('mem2').setAttribute('d',path);
+  c.$('llb').textContent=['lysosoom (uit Golgi)','autofagie: eigen stoffen','hydrolyse: water wordt gebruikt','heterofagie: stoffen van buiten','versmelten → vertering','bouwstenen naar het cytosol'][k];
+ }};
+
+/* ---------- MITOCHONDRION ---------- */
+ANIMS.mito={title:'Het mitochondrion (energiefabriek) in actie',steps:[
+ {d:4,t:'Dubbel membraan',x:'Het mitochondrion heeft een <b>dubbel membraan</b>. Het binnenmembraan is geplooid tot <b>cristae</b> → <b>oppervlaktevergroting</b>.'},
+ {d:5,t:'Celademhaling',x:'In het mitochondrion gebeurt de <b>celademhaling</b>. Daarbij komt energie vrij.'},
+ {d:7,t:'ATP wordt gemaakt',x:'Met die energie maakt <b>ATP-synthase</b> op het binnenmembraan <b>ATP</b> uit <b>ADP + Pi</b>. Hoe meer cristae, hoe meer plaats om ATP te maken.'},
+ {d:5,t:'ATP naar de cel',x:'Het ATP verlaat het mitochondrion en levert <b>energie</b> voor de cel (ATP → ADP + Pi).'},
+ {d:6,t:'Veel in spier- en zaadcellen',x:'Cellen die veel energie nodig hebben, hebben <b>veel mitochondriën</b>: <b>spiercellen</b> en <b>zaadcellen</b> (zweepstaart).'}],
+ svg(){ let cr=''; for(let i=0;i<7;i++){ const x=230+i*75, up=i%2===0; cr+= up?`<path d="M${x-16},${170+Math.abs(i-3)*12} L${x-16},330 Q${x},352 ${x+16},330 L${x+16},${170+Math.abs(i-3)*12}" fill="#fff3e0" stroke="#e65100" stroke-width="5"/>`:`<path d="M${x-16},${410-Math.abs(i-3)*12} L${x-16},250 Q${x},228 ${x+16},250 L${x+16},${410-Math.abs(i-3)*12}" fill="#fff3e0" stroke="#e65100" stroke-width="5"/>`; }
+  let syn=''; for(let i=0;i<7;i++){ const x=230+i*75; syn+=`<g id="sy${i}" transform="translate(${x+18},${i%2===0?300:270})"><circle r="8" fill="#43a047" stroke="#1b5e20" stroke-width="2"/><line class="rot" x1="-6" y1="0" x2="6" y2="0" stroke="#fff" stroke-width="2"/></g>`; }
+  let parts=''; for(let i=0;i<10;i++) parts+=`<g id="ad${i}" opacity="0">${PILL('ADP','#ffe082','#3e2723')}</g><g id="at${i}" opacity="0">${PILL('ATP','#4b2a91')}</g>`;
+  return `${CYTO_BG}<g id="mitoG"><ellipse cx="480" cy="290" rx="330" ry="170" fill="#fff3e0" stroke="#bf360c" stroke-width="7"/><ellipse id="mx" cx="480" cy="290" rx="304" ry="144" fill="#ffcc80" stroke="#e65100" stroke-width="5"/>${cr}${syn}</g>${parts}
+   <g id="musc" opacity="0" transform="translate(500,280)"><path id="muscP" fill="url(#gMus)" stroke="#8e0000" stroke-width="3"/>${[-120,-60,0,60,120].map((x,i)=>`<g class="mm" transform="translate(${x},0)">${mito(0,0,22,10,0)}</g>`).join('')}<text y="120" text-anchor="middle" class="capl">spiercel: veel mitochondriën</text></g>
+   <g id="sperm" opacity="0" transform="translate(500,470)"><ellipse cx="-160" cy="0" rx="40" ry="28" fill="#d1c4e9" stroke="#4527a0" stroke-width="2"/><rect x="-122" y="-12" width="80" height="24" rx="10" fill="url(#gMito)" stroke="#e65100"/><path id="tail" fill="none" stroke="#9575cd" stroke-width="6" stroke-linecap="round"/><text x="60" y="50" text-anchor="middle" class="cap">zaadcel: veel mitochondriën voor de zweepstaart</text></g>
+   <g id="mlabs">${lab(480,120,480,60,'Buitenmembraan','middle','s')}${lab(305,330,140,450,'Cristae','end','s')}</g><text id="mlb" x="880" y="520" text-anchor="end" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  const show=k<4; OP(c.$('mitoG'),show?1:0); OP(c.$('mlabs'),show?1:0);
+  c.$('mx').setAttribute('fill',k===1?`rgb(255,${Math.round(204-40*Math.abs(Math.sin(now/300)))},128)`:'#ffcc80');
+  c.root.querySelectorAll('.rot').forEach((e,i)=>e.setAttribute('transform',`rotate(${f1((k>=2&&k<4?now/4:0)+i*30)})`));
+  for(let i=0;i<10;i++){ const ad=c.$('ad'+i), at=c.$('at'+i); const sy=[230+(i%7)*75+18,(i%7)%2===0?300:270];
+    if(k===2){ const s=CL(u*1.6-i*.06,0,1); const st=[80+i*90, i%2?60:520]; if(s<.6){ TR(ad,...PT(st,sy,EZ(s/.6))); OP(ad,1); OP(at,0);} else { OP(ad,0); TR(at,sy[0],sy[1]-18*(s-.6)/.4); OP(at,1);} }
+    else if(k===3){ const s=EZ(CL(u*1.3-i*.03,0,1)); const en=[60+i*95,i%2?30:540]; TR(at,...PT([sy[0],sy[1]-18],en,s)); OP(at,1-s*.3); OP(ad,0); }
+    else { OP(ad,0); OP(at,0); } }
+  const p4=PH(k,u,4); OP(c.$('musc'),k===4?1:0); OP(c.$('sperm'),k===4?1:0);
+  if(k===4){ const sq=1+.12*Math.sin(now/250); const w=200*(2-sq), h=40*sq; c.$('muscP').setAttribute('d',`M${-w},0 Q0,${-h*2} ${w},0 Q0,${h*2} ${-w},0Z`);
+    let d='M-42,0'; for(let j=1;j<=40;j++){ const x=-42+j*7; d+=` L${x},${f1(Math.sin(j*.35-now/90)*14*(j/40))}`; } c.$('tail').setAttribute('d',d); }
+  c.$('mlb').textContent=['dubbel membraan + cristae','celademhaling → energie','ADP + Pi → ATP','ATP → energie voor de cel',''][k]; void p4;
+ }};
+
+/* ---------- PLASTIDEN ---------- */
+ANIMS.plastiden={title:'Plastiden in actie',steps:[
+ {d:4,t:'Licht valt op de chloroplast',x:'Licht valt op de <b>chloroplast</b> (enkel in plantencellen).'},
+ {d:5,t:'Chlorofyl in de thylakoïden',x:'Het <b>chlorofyl</b> zit in de <b>thylakoïden</b>. Stapels thylakoïden = <b>grana</b>, verbonden door <b>intergranale lamellen</b>, in het <b>stroma</b>.'},
+ {d:5,t:'Fotosynthese',x:'In de chloroplast gebeurt de <b>fotosynthese</b>: er worden suikers gemaakt.'},
+ {d:5,t:'Opslag in leukoplasten',x:'<b>Leukoplasten</b> zijn kleurloos en dienen voor <b>opslag</b>: amyloplast (<b>zetmeel</b>), elaioplast (<b>vet</b>), proteïnoplast (<b>eiwit</b>).'},
+ {d:5,t:'Chromoplasten geven kleur',x:'<b>Chromoplasten</b> bevatten pigmenten: <b>carotenen (oranje)</b> en <b>xanthofyllen (geel-rood)</b>.'}],
+ svg(){ const G=[[230,290],[330,240],[440,320],[540,250],[300,360],[500,370]]; let gr=''; G.forEach((g,gi)=>{ for(let j=0;j<5;j++) gr+=`<ellipse class="thy" cx="${g[0]}" cy="${g[1]-20+j*10}" rx="30" ry="6" fill="#2e7d32" stroke="#1b5e20" stroke-width="1.5"/>`; });
+  let lam=''; for(let i=0;i<G.length-1;i++) lam+=`M${G[i][0]+28},${G[i][1]} L${G[i+1][0]-28},${G[i+1][1]} `;
+  let rays=''; for(let i=0;i<6;i++) rays+=`<line class="ray" x1="${120+i*60}" y1="-20" x2="${200+i*60}" y2="150" stroke="#ffd54f" stroke-width="6" stroke-linecap="round" stroke-dasharray="20 18"/>`;
+  let sug=''; for(let i=0;i<8;i++) sug+=`<g id="su${i}" opacity="0">${poly(0,0,9,6,'#ffd54f')}</g>`;
+  let gr2=''; for(let i=0;i<6;i++) gr2+=`<ellipse id="zg${i}" cx="${840+((i*29)%60)-30}" cy="${410+((i*37)%50)-25}" rx="0" ry="0" fill="#fff" stroke="#bdbdbd" stroke-width="2"/>`;
+  return `<rect width="1000" height="560" fill="#f1f8e9"/><circle cx="60" cy="40" r="50" fill="#ffeb3b"/>${rays}
+   <ellipse cx="380" cy="300" rx="300" ry="185" fill="#e8f5e9" stroke="#1b5e20" stroke-width="7"/><ellipse cx="380" cy="300" rx="284" ry="169" fill="url(#gChl)" opacity=".6" stroke="#2e7d32" stroke-width="4"/>
+   <path d="${lam}" stroke="#1b5e20" stroke-width="4" fill="none"/>${gr}${sug}
+   <g id="amy"><ellipse cx="840" cy="410" rx="95" ry="70" fill="#fafafa" stroke="#9e9e9e" stroke-width="5"/>${gr2}<text x="840" y="505" text-anchor="middle" class="cap">amyloplast (zetmeel)</text></g>
+   <g id="chro" opacity="0"><ellipse id="chroE" cx="840" cy="160" rx="95" ry="60" fill="#ffffff" stroke="#e65100" stroke-width="5"/>${[[-45,-10,'#ff7043'],[-15,15,'#ffa000'],[15,-18,'#ff7043'],[45,8,'#fdd835'],[-55,20,'#fdd835'],[25,28,'#ff7043']].map((p,i)=>`<circle class="pig" cx="${840+p[0]}" cy="${160+p[1]}" r="9" fill="${p[2]}"/>`).join('')}<text x="840" y="245" text-anchor="middle" class="cap">chromoplast</text></g>
+   ${lab(380,115,380,85? 0:0,'','start')}`.replace(/<line class="ll" x1="380"[^]*?<\/text>/,'')+`<text id="plb" x="380" y="530" text-anchor="middle" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  c.root.querySelectorAll('.ray').forEach((r,i)=>{ r.setAttribute('stroke-dashoffset',f1(-(now/20)%38)); OP(r,k<=2?1:.25); });
+  const glow=k===1||k===2; c.root.querySelectorAll('.thy').forEach((e,i)=>e.setAttribute('fill',glow?`rgb(${Math.round(60+60*Math.max(0,Math.sin(now/200+i*.4)))},${Math.round(160+50*Math.max(0,Math.sin(now/200+i*.4)))},70)`:'#2e7d32'));
+  for(let i=0;i<8;i++){ const g=c.$('su'+i); const s=k===2?CL(u*1.5-i*.07,0,1):k===3?1:0; const st=[260+((i*67)%260),240+((i*41)%120)];
+    if(k===2){ TR(g,st[0],st[1]-s*20,.3+.7*s); OP(g,s); } else if(k===3){ const e=EZ(CL(u*1.4-i*.05,0,1)); TR(g,...PT([st[0],st[1]-20],[840,410],e),1-e*.6); OP(g,1-e); } else OP(g,0); }
+  for(let i=0;i<6;i++){ const r=k===3?CL(u*1.3-i*.1,0,1)*18:k===4?18:0; SA(c.$('zg'+i),{rx:f1(r),ry:f1(r*.8)}); }
+  OP(c.$('chro'),k===4?1:0); if(k===4){ c.root.querySelectorAll('.pig').forEach((p,i)=>OP(p,CL(u*2-i*.15,0,1))); SA(c.$('chroE'),{fill:`rgb(255,${Math.round(255-u*80)},${Math.round(255-u*170)})`}); }
+  c.$('plb').textContent=['licht','chlorofyl vangt licht','fotosynthese → suikers','opslag als zetmeel','pigmenten: carotenen & xanthofyllen'][k];
+ }};
+
+/* ---------- VACUOLE ---------- */
+ANIMS.vacuole={title:'De vacuole in actie',steps:[
+ {d:4,t:'Opslag in het celsap',x:'De vacuole is gevuld met <b>celsap</b> en omgeven door de <b>tonoplast</b>. Bijnaam: <b>opslagplaats</b>.'},
+ {d:5,t:'Water erin: turgordruk',x:'Neemt de vacuole water op, dan drukt ze het celmembraan tegen de celwand: <b>turgordruk</b>. De cel is <b>turgescent</b>.'},
+ {d:5,t:'Water eruit: plasmolyse',x:'Verliest de cel water (hypertoon milieu), dan krimpt de vacuole en komt het membraan los van de celwand: <b>plasmolyse</b>.'},
+ {d:5,t:'Afbraak in de vacuole',x:'De plant heeft <b>geen lysosomen</b>: de <b>afbraak</b> gebeurt in de grote vacuole.'},
+ {d:6,t:'Eencelligen',x:'Eencelligen hebben een <b>kloppende vacuole</b> (perst water naar buiten) en een <b>voedselvacuole</b>. Dierlijke cellen hebben enkel <b>kleine</b> vacuolen.'}],
+ svg(){ let mol=''; for(let i=0;i<12;i++) mol+=`<circle id="cm${i}" r="5" fill="#1e88e5" opacity=".7"/>`; let wd=''; for(let i=0;i<10;i++) wd+=`<circle id="wd${i}" r="6" fill="#42a5f5" opacity="0"/>`;
+  return `<rect width="1000" height="560" fill="#f1f8e9"/><g id="plant"><rect x="70" y="60" width="520" height="440" rx="26" fill="url(#pCell)" stroke="#2e7d32" stroke-width="3"/><rect id="proto" fill="#fce4ec" stroke="#7e57c2" stroke-width="4"/><rect id="vac" fill="url(#gVac)" stroke="#1565c0" stroke-width="4"/>${mol}${wd}<g id="old" opacity="0">${mito(0,0,28,13,20)}</g>
+   <g id="arrows" opacity="0">${[[330,130,330,80],[330,430,330,480],[160,280,110,280],[500,280,550,280]].map(a=>`<line x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}" stroke="#1e88e5" stroke-width="6" marker-end="url(#arrB)"/>`).join('')}</g></g>
+   <g id="uni" opacity="0" transform="translate(800,280)"><ellipse rx="170" ry="120" fill="#fff8e1" stroke="#8d6e63" stroke-width="4"/><path id="star" fill="url(#gVac)" stroke="#1565c0" stroke-width="2"/><g transform="translate(60,30)"><circle id="food" r="30" fill="url(#gVac)" stroke="#1565c0" stroke-width="3"/><rect id="foodp" x="-15" y="-10" width="30" height="20" rx="10" fill="#bcaaa4"/></g><text y="150" text-anchor="middle" class="cap">eencellige</text><text x="-60" y="-30" text-anchor="middle" class="small">kloppende vacuole</text><text x="60" y="85" text-anchor="middle" class="small">voedselvacuole</text></g>
+   <text id="vlb" x="330" y="540" text-anchor="middle" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  let inset=26; if(k===1) inset=LR(26,8,EZ(u)); else if(k===2) inset=LR(8,80,EZ(u)); else if(k===3) inset=LR(80,26,EZ(CL(u*3,0,1))); else if(k===4) inset=26;
+  const x0=84+inset*.6, y0=74+inset*.6, w=492-inset*1.2, h=412-inset*1.2;
+  SA(c.$('proto'),{x:f1(x0),y:f1(y0),width:f1(w),height:f1(h),rx:f1(18+inset*.5)});
+  const vi=24; SA(c.$('vac'),{x:f1(x0+vi),y:f1(y0+vi),width:f1(w-vi*2),height:f1(h-vi*2),rx:f1(30+inset*.5)});
+  for(let i=0;i<12;i++){ const a=i*.52+now/2000; TR(c.$('cm'+i),330+Math.cos(a)*(w/2-60)*((i%3+1)/3),280+Math.sin(a*1.3)*(h/2-60)*((i%2+1)/2)); }
+  for(let i=0;i<10;i++){ const g=c.$('wd'+i); const s=((now/1500)+i/10)%1; const a=i*.63;
+    if(k===1){ OP(g,1); TR(g,330+Math.cos(a)*LR(320,150,s),280+Math.sin(a)*LR(260,120,s)); } else if(k===2){ OP(g,1); TR(g,330+Math.cos(a)*LR(120,320,s),280+Math.sin(a)*LR(100,260,s)); } else OP(g,0); }
+  OP(c.$('arrows'),k===1?.4+.6*Math.abs(Math.sin(now/300)):0);
+  if(k===3){ const e=EZ(u); OP(c.$('old'),1-CL((u-.6)/.4,0,1)); TR(c.$('old'),LR(140,300,e),LR(110,260,e),1-e*.5); } else OP(c.$('old'),0);
+  OP(c.$('plant'),k===4?.35:1); OP(c.$('uni'),k===4?1:0);
+  if(k===4){ const s=.6+.4*Math.abs(Math.sin(now/500)); let d=''; for(let i=0;i<=10;i++){ const a=i/10*Math.PI*2, r=(i%2?14:34)*s; d+=(i?'L':'M')+f1(-60+Math.cos(a)*r)+','+f1(-80+Math.sin(a)*r); } c.$('star').setAttribute('d',d+'Z'); TR(c.$('foodp'),0,0,1-u*.7); }
+  c.$('vlb').textContent=['celsap + tonoplast','turgescent: turgordruk','plasmolyse','afbraak in de vacuole','kloppende vacuole & voedselvacuole'][k];
+ }};
+
+/* ---------- CYTOSKELET ---------- */
+ANIMS.cytoskelet={title:'Het cytoskelet in actie',steps:[
+ {d:5,t:'Microtubuli groeien en krimpen',x:'<b>Microtubuli</b> zijn de <b>grootste</b> filamenten: <b>hol</b> en opgebouwd uit <b>tubuline</b>. Ze worden voortdurend langer en korter.'},
+ {d:6,t:'Beweging: transport langs microtubuli',x:'Blaasjes en organellen worden <b>langs de microtubuli</b> vervoerd: het cytoskelet zorgt voor <b>organisatie en beweging</b>.'},
+ {d:5,t:'Actinefilamenten: vorm en beweging',x:'<b>Actinefilamenten</b> zijn de <b>kleinste</b> filamenten (uit <b>actine</b>). Ze duwen de rand van de cel vooruit.'},
+ {d:4,t:'Intermediaire filamenten',x:'<b>Intermediaire filamenten</b> (bv. <b>keratine</b>) helpen de <b>vorm</b> van de cel te bewaren.'},
+ {d:5,t:'Celdeling',x:'Bij de <b>celdeling</b> vormen microtubuli draden die het DNA uit elkaar trekken.'}],
+ svg(){ let tub=''; for(let i=0;i<24;i++) tub+=`<circle id="tb${i}" r="9" fill="${i%2?'#81c784':'#a5d6a7'}" stroke="#2e7d32" stroke-width="1.2"/>`;
+  let net=''; for(let i=0;i<8;i++) net+=`<path class="ifl" d="M${120+i*100},140 Q${170+i*100},${280} ${120+i*100},420" fill="none" stroke="#a1887f" stroke-width="5"/>`;
+  return `${CYTO_BG}<g id="s1">${tub}<line x1="100" y1="290" x2="900" y2="290" stroke="#c8e6c9" stroke-width="2" stroke-dasharray="4 6"/></g>
+   <g id="s2" opacity="0"><line x1="60" y1="290" x2="940" y2="290" stroke="#43a047" stroke-width="16" stroke-linecap="round"/><line x1="60" y1="290" x2="940" y2="290" stroke="#c8e6c9" stroke-width="5" stroke-dasharray="10 6"/>${VES('cargo',26,'rgba(187,222,251,.9)',PROT('#7e57c2','#4527a0'))}<g id="motor"><circle r="7" fill="#ff7043"/><line id="leg1" stroke="#ff7043" stroke-width="4"/><line id="leg2" stroke="#ff7043" stroke-width="4"/></g></g>
+   <g id="s3" opacity="0"><path id="edge" fill="#fce4ec" stroke="#7e57c2" stroke-width="6"/><g id="act"></g></g>
+   <g id="s4" opacity="0"><g id="ifnet">${net}</g></g>
+   <g id="s5" opacity="0"><ellipse cx="500" cy="290" rx="380" ry="220" fill="#fce4ec" stroke="#7e57c2" stroke-width="5"/><g id="spindle"></g><g id="dnaL"><rect x="-10" y="-50" width="20" height="100" rx="8" fill="#5e35b1"/></g><g id="dnaR"><rect x="-10" y="-50" width="20" height="100" rx="8" fill="#5e35b1"/></g></g>
+   <text id="clb" x="500" y="540" text-anchor="middle" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  for(let i=1;i<=5;i++) OP(c.$('s'+i),k===i-1?1:0);
+  if(k===0){ const n=Math.round(10+12*Math.abs(Math.sin(now/1500))); for(let i=0;i<24;i++){ const g=c.$('tb'+i); const col=Math.floor(i/2); TR(g,120+col*34+(i%2?17:0),290+(i%2?10:-10)); OP(g,col<n/2+1?1:0); } }
+  if(k===1){ const x=LR(90,910,(u*1.2)%1); TR(c.$('cargo'),x,240); TR(c.$('motor'),x,272); const ph=now/120; SA(c.$('leg1'),{x1:0,y1:0,x2:f1(Math.sin(ph)*10),y2:14}); SA(c.$('leg2'),{x1:0,y1:0,x2:f1(-Math.sin(ph)*10),y2:14}); }
+  if(k===2){ const ext=60+120*EZ(u); c.$('edge').setAttribute('d',`M100,120 L${400+ext*.3},120 Q${560+ext},290 ${400+ext*.3},460 L100,460 Z`); let a=''; for(let i=0;i<9;i++){ const y=150+i*35; a+=`<line x1="${380+ext*.2}" y1="${y}" x2="${f1(530+ext*.9-Math.abs(i-4)*30)}" y2="${y}" stroke="#e53935" stroke-width="3"/>`; } c.$('act').innerHTML=a; }
+  if(k===3){ const s=Math.sin(now/400)*15; c.root.querySelectorAll('.ifl').forEach((p,i)=>p.setAttribute('d',`M${120+i*100},140 Q${170+i*100+s},${280} ${120+i*100},420`)); }
+  if(k===4){ const e=EZ(u); TR(c.$('dnaL'),LR(490,250,e),290); TR(c.$('dnaR'),LR(510,750,e),290); let sp=''; for(let i=0;i<7;i++){ const yy=150+i*47; sp+=`<path d="M160,290 Q${f1(LR(490,250,e))},${yy} ${f1(LR(490,250,e))},290 M840,290 Q${f1(LR(510,750,e))},${yy} ${f1(LR(510,750,e))},290" fill="none" stroke="#43a047" stroke-width="2.5"/>`; } c.$('spindle').innerHTML=sp+`<circle cx="160" cy="290" r="10" fill="#8d6e63"/><circle cx="840" cy="290" r="10" fill="#8d6e63"/>`; }
+  c.$('clb').textContent=['microtubulus (tubuline, hol)','transport langs microtubuli','actinefilamenten duwen de rand','intermediaire filamenten (keratine)','celdeling'][k];
+ }};
+
+/* ---------- CENTRIOOL ---------- */
+ANIMS.centriool={title:'Centriolen bij de celdeling',steps:[
+ {d:4,t:'Een paar, loodrecht',x:'Centriolen liggen vaak als <b>paar, loodrecht op elkaar</b>. Elk centriool = <b>9 groepjes van 3 microtubuli</b> (tripletten). Geen membraan.'},
+ {d:4,t:'Het paar verdubbelt',x:'Voor de <b>celdeling</b> wordt het centriolenpaar verdubbeld.'},
+ {d:5,t:'Naar de twee kanten',x:'De twee paren gaan naar <b>tegenovergestelde kanten</b> van de cel.'},
+ {d:5,t:'Microtubuli trekken het DNA',x:'Vanuit de centriolen groeien <b>microtubuli</b> die het (gekopieerde) DNA uit elkaar trekken.'},
+ {d:5,t:'Twee nieuwe cellen',x:'De cel deelt in twee. Let op: centriolen komen <b>enkel in dierlijke cellen</b> voor (plant heeft geen L-C).'}],
+ svg(){ return `${CYTO_BG}<path id="cell" fill="#fce4ec" stroke="#7e57c2" stroke-width="6"/><g id="mt"></g><g id="cA">${centriolePair(0,0,1.6)}</g><g id="cB" opacity="0">${centriolePair(0,0,1.6)}</g>
+   <g id="dna1"><path d="M-14,-40 L14,40 M14,-40 L-14,40" stroke="#5e35b1" stroke-width="9" stroke-linecap="round"/></g><g id="dna2"><path d="M-14,-40 L14,40 M14,-40 L-14,40" stroke="#5e35b1" stroke-width="9" stroke-linecap="round"/></g>
+   <g transform="translate(860,110)"><circle r="70" fill="#fff" stroke="#d7ccc8" stroke-width="2"/>${Array.from({length:9},(_,k)=>{ const a=k*40*Math.PI/180; return [0,1,2].map(j=>`<circle cx="${f1(48*Math.cos(a)+(j-1)*9*Math.cos(a+1.2))}" cy="${f1(48*Math.sin(a)+(j-1)*9*Math.sin(a+1.2))}" r="5" fill="#d7b9a7" stroke="#5d4037"/>`).join(''); }).join('')}<text y="95" text-anchor="middle" class="small">9 × 3 microtubuli</text></g>
+   <text id="zlb" x="460" y="540" text-anchor="middle" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  const p2=PH(k,u,2),p3=PH(k,u,3),p4=PH(k,u,4);
+  const pinch=p4*150; c.$('cell').setAttribute('d',`M120,290 C120,90 ${460-0},70 460,${90+pinch} C460,70 800,90 800,290 C800,490 460,510 460,${490-pinch} C460,510 120,490 120,290Z`);
+  const ax=LR(440,190,EZ(p2)), bx=LR(480,730,EZ(p2));
+  TR(c.$('cA'),ax,280,1,k===0?Math.sin(now/700)*20:0); OP(c.$('cB'),k>=1?(k===1?u:1):0); TR(c.$('cB'),k===1?LR(440,480,EZ(u)):bx,k===1?LR(280,300,EZ(u)):280);
+  const sep=EZ(p3); TR(c.$('dna1'),LR(460,LR(300,260,p4),sep),290); TR(c.$('dna2'),LR(460,LR(620,660,p4),sep),290);
+  let mt=''; if(k>=3){ for(let i=0;i<6;i++){ const y=200+i*36; mt+=`<path d="M${ax+20},290 Q${(ax+460)/2},${y} ${f1(LR(460,300,sep))},290 M${bx+20},290 Q${(bx+460)/2},${y} ${f1(LR(460,620,sep))},290" stroke="#43a047" stroke-width="2.5" fill="none" opacity="${k===4?.4:1}"/>`; } } c.$('mt').innerHTML=mt;
+  c.$('zlb').textContent=['centriolenpaar','verdubbeling','naar de polen','microtubuli trekken het DNA','2 cellen'][k];
+ }};
+
+/* ---------- CELMEMBRAAN ---------- */
+ANIMS.membraan={title:'Het celmembraan in actie',steps:[
+ {d:5,t:'Begrenzing: een vloeibaar membraan',x:'Het membraan is een <b>dubbele fosfolipidenlaag</b> (hydrofiele kop, hydrofobe staart) met eiwitten. De moleculen bewegen voortdurend: het <b>begrenst</b> de cel.'},
+ {d:6,t:'Selectief doorlaatbaar',x:'Sommige stoffen kunnen door het membraan, andere niet: <b>selectief doorlaatbaar</b>. (Zie ook: transport door het membraan.)'},
+ {d:5,t:'Communicatie',x:'Een signaalmolecule bindt op een <b>transmembraaneiwit</b>: zo krijgt de cel een boodschap door → <b>communicatie</b>.'},
+ {d:5,t:'Herkenning',x:'De <b>sachariden aan de buitenkant</b> zorgen voor <b>herkenning</b> van de cel.'},
+ {d:5,t:'Vasthechting',x:'Eiwitten in het membraan houden cellen aan elkaar vast: <b>vasthechting</b>.'}],
+ svg(){ let lip=''; for(let i=0;i<34;i++){ lip+=`<g id="ph${i}"><circle r="9" fill="#7e57c2" stroke="#4527a0" stroke-width="1"/><path d="M-3,8 q-4,12 0,22 M3,8 q4,12 0,22" stroke="#f9a825" stroke-width="2.5" fill="none"/></g><g id="pl${i}"><circle r="9" fill="#7e57c2" stroke="#4527a0" stroke-width="1"/><path d="M-3,-8 q-4,-12 0,-22 M3,-8 q4,-12 0,-22" stroke="#f9a825" stroke-width="2.5" fill="none"/></g>`; }
+  let sm='',bg=''; for(let i=0;i<8;i++){ sm+=`<circle id="sm${i}" r="5" fill="#e53935"/>`; bg+=`<g id="bg${i}">${poly(0,0,14,6,'#ffb74d','#e65100')}</g>`; }
+  const sug=(x,y)=>`<path d="M${x},${y} l0,-26 l-12,-14 M${x},${y-26} l12,-14" stroke="#43a047" stroke-width="3" fill="none"/>${[[0,0],[0,-26],[-12,-40],[12,-40]].map(p=>`<circle cx="${x+p[0]}" cy="${y+p[1]}" r="6" fill="#a5d6a7" stroke="#2e7d32"/>`).join('')}`;
+  return `<rect width="1000" height="230" fill="#e3f2fd"/><rect y="330" width="1000" height="230" fill="url(#gCyto)"/>${lip}
+   <g id="tm"><path id="tmP" d="M-28,-60 C-34,-20 -34,20 -28,60 C-14,74 14,74 28,60 C34,20 34,-20 28,-60 C14,-74 -14,-74 -28,-60Z" fill="#4fc3f7" stroke="#0277bd" stroke-width="3"/></g>
+   <g id="tm2">${sug(0,-62)}<path d="M-26,-60 C-32,-20 -32,20 -26,60 C-12,72 12,72 26,60 C32,20 32,-20 26,-60 C12,-72 -12,-72 -26,-60Z" fill="#4dd0e1" stroke="#00838f" stroke-width="3"/></g>
+   ${sm}${bg}<g id="sig" opacity="0"><path d="M0,-14 L12,0 L0,14 L-12,0Z" fill="#e91e63" stroke="#880e4f" stroke-width="2"/></g><circle id="wave" cx="300" cy="380" r="0" fill="none" stroke="#e91e63" stroke-width="4"/>
+   <g id="other" opacity="0"><path d="M0,0 C-60,-10 -80,-80 -40,-130 L120,-130 C150,-80 120,-10 60,0Z" fill="#ffe0b2" stroke="#e65100" stroke-width="3"/><path id="rec" d="M30,-4 l-10,-16 l20,0 z" fill="#ff7043"/><text x="40" y="-60" text-anchor="middle" class="small">andere cel</text></g>
+   <g id="cell2" opacity="0"><rect x="0" y="0" width="1000" height="70" fill="#fce4ec" stroke="#7e57c2" stroke-width="4"/><text x="500" y="30" text-anchor="middle" class="small">naburige cel</text>${[200,420,640,860].map(x=>`<rect x="${x-6}" y="66" width="12" height="80" rx="5" fill="#26a69a"/>`).join('')}</g>
+   ${txt(70,40,'buitenkant','cap','start')}${txt(70,540,'binnenkant (cytoplasma)','cap','start')}<text id="mlb2" x="940" y="540" text-anchor="end" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  const tmX=300, tm2X=640;
+  for(let i=0;i<34;i++){ let x=(i*30+ (now/120)*(i%2?1:-1)*.4)%1020-10; if(Math.abs(x-tmX)<40) x+= (x<tmX?-40:40); if(Math.abs(x-tm2X)<38) x+=(x<tm2X?-38:38);
+    TR(c.$('ph'+i),x,245+WOB(now,i,1.5)); let x2=(i*30+15+(now/150)*(i%2?-1:1)*.4)%1020-10; if(Math.abs(x2-tmX)<40) x2+=(x2<tmX?-40:40); if(Math.abs(x2-tm2X)<38) x2+=(x2<tm2X?-38:38); TR(c.$('pl'+i),x2,315+WOB(now,i+9,1.5)); }
+  TR(c.$('tm'),tmX,280,1); TR(c.$('tm2'),tm2X,280);
+  for(let i=0;i<8;i++){ const s=c.$('sm'+i), b=c.$('bg'+i); if(k===1){ const f=((u*1.6)+i/8)%1; TR(s,120+i*95,LR(80,480,f)); OP(s,1); const fb=((u*1.4)+i/8)%1; const y=fb<.5?LR(60,205,fb*2):LR(205,60,(fb-.5)*2); TR(b,170+i*95,y); OP(b,1); } else { OP(s,0); OP(b,0); } }
+  const sig=c.$('sig'); if(k===2){ const e=EZ(CL(u*1.6,0,1)); TR(sig,LR(120,tmX,e),LR(60,205,e)); OP(sig,1); const w=CL(u*1.6-1,0,1); SA(c.$('wave'),{r:f1(w*160),opacity:f2(1-w)}); c.$('tmP').setAttribute('fill',u>.6?'#ff80ab':'#4fc3f7'); } else { OP(sig,0); SA(c.$('wave'),{r:0}); c.$('tmP').setAttribute('fill','#4fc3f7'); }
+  OP(c.$('other'),k===3?1:0); if(k===3){ const e=EZ(CL(u*1.4,0,1)); TR(c.$('other'),LR(900,tm2X-40,e),LR(-20,120,e)); }
+  OP(c.$('cell2'),k===4?1:0); if(k===4) TR(c.$('cell2'),0,LR(-80,40,EZ(CL(u*1.3,0,1))));
+  c.$('mlb2').textContent=['begrenzing','selectief doorlaatbaar','communicatie','herkenning (sachariden)','vasthechting'][k];
+ }};
+
+/* ---------- CELWAND ---------- */
+ANIMS.celwand={title:'De celwand in actie',steps:[
+ {d:5,t:'Een wand van cellulose',x:'De plantencel bouwt rond het celmembraan een <b>celwand</b> van <b>cellulose</b> (primaire wand).'},
+ {d:5,t:'Turgordruk tegen de wand',x:'De grote vacuole duwt het membraan tegen de stevige celwand (<b>turgordruk</b>). De wand houdt stand.'},
+ {d:5,t:'Plasmodesmata',x:'Door <b>plasmodesmata</b> (gaatjes in de celwand) hebben naburige cellen <b>contact</b>: stoffen gaan van cel naar cel.'},
+ {d:4,t:'Secundaire wand met lignine',x:'Soms wordt er een <b>secundaire wand met lignine</b> bijgemaakt.'},
+ {d:5,t:'Bij wie?',x:'Celwand: <b>plant = cellulose</b>, <b>schimmel = chitine</b>, <b>bacterie = peptidoglycaan</b>. <b>Dieren hebben geen celwand</b>.'}],
+ svg(){ let fib=''; for(let i=0;i<16;i++) fib+=`<line id="fb${i}" x1="470" y1="${40+i*32}" x2="530" y2="${56+i*32}" stroke="#558b2f" stroke-width="4" opacity="0"/>`; let mv=''; for(let i=0;i<8;i++) mv+=`<circle id="mv${i}" r="7" fill="#e91e63"/>`;
+  return `<rect width="1000" height="560" fill="#f1f8e9"/><rect id="c1" x="40" y="20" width="420" height="520" rx="16" fill="#fce4ec" stroke="#7e57c2" stroke-width="5"/><rect id="c2" x="540" y="20" width="420" height="520" rx="16" fill="#fce4ec" stroke="#7e57c2" stroke-width="5"/>
+   <rect id="wall" x="465" y="20" width="70" height="520" fill="#c5e1a5" stroke="#558b2f" stroke-width="2"/>${fib}<rect id="sec" x="465" y="20" width="0" height="520" fill="#a1887f"/>
+   ${[140,280,420].map(y=>`<rect x="465" y="${y-12}" width="70" height="24" fill="#fce4ec"/><line x1="440" y1="${y}" x2="560" y2="${y}" stroke="#7e57c2" stroke-width="5"/>`).join('')}
+   <rect id="v1" fill="url(#gVac)" stroke="#1565c0" stroke-width="3"/><g id="press" opacity="0">${[150,280,410].map(y=>`<line x1="380" y1="${y}" x2="450" y2="${y}" stroke="#1e88e5" stroke-width="6" marker-end="url(#arrB)"/>`).join('')}</g>${mv}
+   <g id="who" opacity="0"><rect x="150" y="150" width="700" height="260" rx="20" fill="#fff" stroke="#d9cdf1" stroke-width="3"/>${[['🌿 plant','cellulose','#c5e1a5',270],['🍄 schimmel','chitine','#e1bee7',500],['🦠 bacterie','peptidoglycaan','#bcaaa4',730],].map(([a,b,col,x])=>`<rect x="${x-90}" y="210" width="180" height="120" rx="14" fill="${col}"/><text x="${x}" y="255" text-anchor="middle" class="capl">${a}</text><text x="${x}" y="295" text-anchor="middle" class="cap">${b}</text>`).join('')}<text x="500" y="385" text-anchor="middle" class="cap">🐾 dier: geen celwand</text></g>
+   <text id="wlb" x="500" y="552" text-anchor="middle" class="cap"></text>`; },
+ frame(c,k,u,t,now){
+  for(let i=0;i<16;i++) OP(c.$('fb'+i),k===0?CL(u*2-i*.08,0,1):1);
+  const sw=k===1?Math.abs(Math.sin(now/600)):0; SA(c.$('v1'),{x:f1(80-sw*20),y:f1(70-sw*20),width:f1(320+sw*40),height:f1(420+sw*40),rx:30});
+  OP(c.$('press'),k===1?.5+.5*sw:0);
+  for(let i=0;i<8;i++){ const g=c.$('mv'+i); if(k===2){ const s=((u*1.5)+i/8)%1; const y=[140,280,420][i%3]; TR(g,LR(380,640,s),y); OP(g,1);} else OP(g,0); }
+  SA(c.$('sec'),{width:f1(k===3?u*18:k>3?18:0)});
+  OP(c.$('who'),k===4?1:0);
+  c.$('wlb').textContent=['cellulose wordt aangelegd','turgordruk','plasmodesmata: contact tussen cellen','secundaire wand (lignine)',''][k];
+ }};
+
+/* ---------- CYTOPLASMA ---------- */
+ANIMS.cytoplasma={title:'Het cytoplasma in actie',steps:[
+ {d:5,t:'Cytosol: het vloeibare deel',x:'Het <b>cytosol</b> is het <b>vloeibare deel</b>. De deeltjes erin bewegen voortdurend.'},
+ {d:6,t:'Organellen in het cytosol',x:'In het cytosol drijven de <b>organellen</b>.'},
+ {d:4,t:'Cytoplasma = cytosol + organellen',x:'<b>Cytoplasma = cytosol + organellen</b>.'}],
+ svg(){ let d=''; for(let i=0;i<60;i++) d+=`<circle id="d${i}" r="2.5" fill="#d7a6c4"/>`;
+  return `<ellipse cx="460" cy="290" rx="400" ry="240" fill="url(#gCyto)" stroke="#7e57c2" stroke-width="7"/>${d}<g id="orgs" opacity="0"><g id="o1">${mito(0,0,44,20,0)}</g><g id="o2">${golgiStack(-20,-40,80,4)}</g><g id="o3">${lysoShape(0,0,16)}</g><g id="o4">${chloro(0,0,1,1,0).slice(0,0)}${kernShape(0,0,60)}</g></g>
+   <g id="eq" opacity="0" transform="translate(880,280)"><rect x="-100" y="-70" width="200" height="140" rx="16" fill="#fff" stroke="#d9cdf1"/><text y="-30" text-anchor="middle" class="capl">cytoplasma</text><text y="0" text-anchor="middle" class="cap">= cytosol</text><text y="30" text-anchor="middle" class="cap">+ organellen</text></g>`; },
+ frame(c,k,u,t,now){
+  for(let i=0;i<60;i++){ const a=i*2.39, r=40+(i*53)%300; TR(c.$('d'+i),460+Math.cos(a+now/4000)*r*1.1+WOB(now,i,6),290+Math.sin(a+now/4000)*r*.62+WOB(now,i+4,6)); }
+  OP(c.$('orgs'),k>=1?1:0); const T=now/3000;
+  [['o1',200,90,0],['o2',160,80,1.5],['o3',230,120,3],['o4',90,50,4.5]].forEach(([id,rx,ry,ph])=>TR(c.$(id),460+Math.cos(T+ph)*rx,290+Math.sin(T+ph)*ry));
+  OP(c.$('eq'),k===2?1:0);
+ }};
+
+/* ---------- STAMCELLEN ---------- */
+ANIMS.stam={title:'Stamcellen en celdifferentiatie',steps:[
+ {d:5,t:'Totipotent: de zygote',x:'De <b>zygote</b> is <b>totipotent</b>: ze kan <b>alle cellen</b> vormen, <b>ook de placenta</b>. Ze deelt: 1 → 2 → 4 → 8 cellen.'},
+ {d:6,t:'Pluripotent: embryonale stamcel',x:'<b>Embryonale stamcellen</b> zijn <b>pluripotent</b>: ze kunnen <b>alle lichaamscellen</b> vormen.'},
+ {d:6,t:'Multipotent: rood beenmerg',x:'Stamcellen in <b>rood beenmerg / navelstrengbloed</b> zijn <b>multipotent</b> → <b>rode en witte bloedcellen, bloedplaatjes</b>.'},
+ {d:5,t:'Unipotent: teelbal',x:'Stamcellen in de <b>teelbal</b> zijn <b>unipotent</b> → enkel <b>zaadcellen</b>.'},
+ {d:5,t:'Bij planten: meristeem',x:'Bij planten zitten de stamcellen in het <b>meristeem</b> (<b>deelweefsel</b>), bv. in de top van de plant.'}],
+ svg(){ let z=''; for(let i=0;i<8;i++) z+=`<circle id="z${i}" r="30" fill="#ede7f6" stroke="#4527a0" stroke-width="2.5"/>`;
+  const types=[['zenuwcel','#ce93d8'],['spiercel','#ef9a9a'],['darmcel','#f8bbd0'],['rode bloedcel','#e53935'],['vetcel','#fff59d'],['dekweefselcel','#b39ddb']];
+  let pl=`<circle id="es" cx="180" cy="280" r="50" fill="#ede7f6" stroke="#4527a0" stroke-width="3"/>`; types.forEach((ty,i)=>{ pl+=`<g id="ty${i}"><circle r="34" fill="${ty[1]}" stroke="#4b2a91" stroke-width="2"/><text y="54" text-anchor="middle" class="small">${ty[0]}</text></g><line id="ln${i}" x1="230" y1="280" stroke="#b39ddb" stroke-width="3" stroke-dasharray="6 5"/>`; });
+  let bl=''; for(let i=0;i<9;i++) bl+=`<g id="bc${i}">${i%3===0?rbcTop(0,0,18):i%3===1?'<circle r="20" fill="#ede7f6" stroke="#6a1b9a" stroke-width="2"/><circle r="9" fill="#8e24aa"/>':'<ellipse rx="9" ry="5" fill="#ce93d8" stroke="#7b1fa2"/>'}</g>`;
+  let sp=''; for(let i=0;i<6;i++) sp+=`<g id="sp${i}"><ellipse rx="12" ry="9" fill="#d1c4e9" stroke="#4527a0" stroke-width="1.5"/><path class="spt" fill="none" stroke="#9575cd" stroke-width="3"/></g>`;
+  return `<rect width="1000" height="560" fill="#faf7ff"/><g id="S0">${z}<path id="plac" d="M640,420 q90,-60 180,0 q-90,60 -180,0" fill="#f8bbd0" stroke="#ad1457" stroke-width="2" opacity="0"/><text id="plt" x="730" y="480" text-anchor="middle" class="small" opacity="0">ook placenta</text></g>
+   <g id="S1" opacity="0">${pl}</g><g id="S2" opacity="0"><path d="M60,280 q60,-90 140,-20 q40,60 -20,110 q-80,40 -120,-90z" fill="#ffcdd2" stroke="#c62828" stroke-width="3"/><text x="140" y="410" text-anchor="middle" class="cap">rood beenmerg</text><circle id="ms" cx="140" cy="290" r="30" fill="#ede7f6" stroke="#4527a0" stroke-width="3"/>${bl}</g>
+   <g id="S3" opacity="0"><ellipse cx="200" cy="280" rx="110" ry="140" fill="#f8bbd0" stroke="#ad1457" stroke-width="3"/><text x="200" y="450" text-anchor="middle" class="cap">teelbal</text><circle id="us" cx="200" cy="280" r="26" fill="#ede7f6" stroke="#4527a0" stroke-width="3"/>${sp}</g>
+   <g id="S4" opacity="0"><path id="stem" stroke="#2e7d32" stroke-width="16" fill="none" stroke-linecap="round"/><g id="tip"><circle r="20" fill="#a5d6a7" stroke="#1b5e20" stroke-width="3"/>${Array.from({length:6},(_,i)=>`<circle cx="${f1(Math.cos(i)*9)}" cy="${f1(Math.sin(i)*9)}" r="4" fill="#2e7d32"/>`).join('')}</g><g id="leaves"></g><text x="560" y="540" text-anchor="middle" class="cap">meristeem (deelweefsel) in de top</text></g>
+   <text id="stl" x="500" y="40" text-anchor="middle" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  for(let i=0;i<5;i++) OP(c.$('S'+i),k===i?1:0);
+  if(k===0){ const gen=Math.min(3,Math.floor(u*4.2)); const n=1<<gen; const R=gen===0?60:gen===1?42:gen===2?32:24;
+    for(let i=0;i<8;i++){ const a=i/n*Math.PI*2+(gen===3?.4:0); const rr=gen===0?0:gen===1?40:gen===2?44:52; TR(c.$('z'+i),400+Math.cos(a)*rr,280+Math.sin(a)*rr,R/30); OP(c.$('z'+i),i<n?1:0); }
+    OP(c.$('plac'),u>.8?(u-.8)*5:0); OP(c.$('plt'),u>.8?1:0); }
+  if(k===1){ for(let i=0;i<6;i++){ const a=(-60+i*24)*Math.PI/180; const e=EZ(CL(u*1.6-i*.1,0,1)); const x=LR(180,560+Math.cos(a)*300,e), y=LR(280,280+Math.sin(a)*240,e); TR(c.$('ty'+i),x,y,LR(.3,1,e)); OP(c.$('ty'+i),e); SA(c.$('ln'+i),{x2:f1(x),y2:f1(y)}); OP(c.$('ln'+i),e); } }
+  if(k===2){ for(let i=0;i<9;i++){ const e=EZ(CL(u*1.5-i*.06,0,1)); const tx=[560,720,880][i%3], ty=150+Math.floor(i/3)*130; TR(c.$('bc'+i),LR(140,tx,e),LR(290,ty,e),LR(.3,1,e)); OP(c.$('bc'+i),e); } }
+  if(k===3){ for(let i=0;i<6;i++){ const e=EZ(CL(u*1.5-i*.08,0,1)); TR(c.$('sp'+i),LR(200,520+i*70,e),LR(280,200+(i%3)*90,e)); OP(c.$('sp'+i),e); let d='M12,0'; for(let j=1;j<=14;j++) d+=` L${12+j*6},${f1(Math.sin(j*.6-now/90+i)*7*(j/14))}`; c.$('sp'+i).querySelector('.spt').setAttribute('d',d); } }
+  if(k===4){ const h=LR(80,380,EZ(u)); c.$('stem').setAttribute('d',`M560,520 L560,${f1(520-h)}`); TR(c.$('tip'),560,520-h); let lv=''; for(let i=0;i<Math.floor(h/70);i++){ const y=500-i*70, s=i%2?-1:1; lv+=`<path d="M560,${y} q${s*70},-30 ${s*110},-10 q${s*-50},30 ${s*-110},10" fill="#81c784" stroke="#2e7d32" stroke-width="2"/>`; } c.$('leaves').innerHTML=lv; }
+  c.$('stl').textContent=['totipotent','pluripotent','multipotent','unipotent','meristeem (plant)'][k];
+ }};
+
+/* ---------- BIOMOLECULEN BOUWEN ---------- */
+ANIMS.bouw={title:'Biomoleculen opbouwen (condensatie)',steps:[
+ {d:6,t:'Sachariden: glucose koppelen',x:'Glucose-eenheden worden gekoppeld met een <b>glycosidebinding</b>. Bij elke koppeling komt <b>water vrij</b> (condensatie): glucose + glucose = <b>maltose</b>.'},
+ {d:6,t:'Polysachariden: zetmeel',x:'Lange ketens: <b>amylose (onvertakt)</b> en <b>amylopectine (vertakt)</b> = <b>zetmeel</b>. Ook glycogeen, cellulose en chitine zijn polysachariden.'},
+ {d:7,t:'Proteïnen: aminozuren koppelen',x:'Aminozuren (NH₂, COOH, H, R) worden verbonden met <b>peptidebindingen</b> → primaire structuur → plooien tot secundair, tertiair (en quaternair).'},
+ {d:6,t:'Lipiden: triglyceride',x:'<b>Glycerol + 3 vetzuren</b> → triglyceride via <b>esterbindingen</b>; er komen 3 watermoleculen vrij.'},
+ {d:5,t:'Hydrolyse: afbreken',x:'Omgekeerd: bij <b>hydrolyse</b> wordt <b>water gebruikt</b> om de bindingen te verbreken (bv. door enzymen bij de vertering).'}],
+ svg(){ let g=''; for(let i=0;i<10;i++) g+=`<g id="gl${i}">${poly(0,0,20,6,'#ffd54f')}<text y="5" text-anchor="middle" style="font:700 12px system-ui">G</text></g>`;
+  let w=''; for(let i=0;i<10;i++) w+=`<g id="wa${i}" opacity="0"><circle r="13" fill="#bbdefb" stroke="#1565c0" stroke-width="2"/><text y="4" text-anchor="middle" style="font:700 9px system-ui;fill:#0d47a1">H₂O</text></g>`;
+  let aa=''; for(let i=0;i<10;i++) aa+=`<circle id="am${i}" r="14" fill="${['#f48fb1','#90caf9','#a5d6a7','#ffe082','#ce93d8'][i%5]}" stroke="#4a148c" stroke-width="1.5"/>`;
+  let fa=''; for(let i=0;i<3;i++) fa+=`<g id="fa${i}"><path d="M0,0 l20,-9 l20,9 l20,-9 l20,9 l20,-9 l20,9 l20,-9 l20,9" fill="none" stroke="#f9a825" stroke-width="5"/></g>`;
+  return `<rect width="1000" height="560" fill="#faf7ff"/><g id="B">${g}</g><g id="P" opacity="0">${aa}<path id="pf" fill="none" stroke="#ec407a" stroke-width="10" stroke-linecap="round" opacity="0"/></g><g id="Lp" opacity="0"><rect id="gly" x="-30" y="-90" width="60" height="180" rx="12" fill="#c5cae9" stroke="#3949ab" stroke-width="3"/><text x="0" y="0" text-anchor="middle" style="font:700 14px system-ui" transform="rotate(-90)">glycerol</text>${fa}</g>${w}<text id="blb" x="500" y="520" text-anchor="middle" class="capl"></text>`; },
+ frame(c,k,u,t,now){
+  OP(c.$('B'),k<=1||k===4?1:0); OP(c.$('P'),k===2?1:0); OP(c.$('Lp'),k===3?1:0);
+  const water=(i,on,x,y,s)=>{ const g=c.$('wa'+i); OP(g,on?1-s:0); TR(g,x,y-s*120); };
+  for(let i=0;i<10;i++) water(i,false,0,0,0);
+  if(k===0){ for(let i=0;i<10;i++){ const g=c.$('gl'+i); if(i<2){ const e=EZ(CL(u*1.4,0,1)); TR(g,LR(i?700:300,i?521:479,e),280); OP(g,1); } else OP(g,0); } if(u>.65) water(0,true,500,280,(u-.65)/.35); }
+  if(k===1){ for(let i=0;i<10;i++){ const g=c.$('gl'+i); const e=EZ(CL(u*1.5-i*.05,0,1)); const main=i<7; const tx=main?200+i*42:  [ [326,238],[368,196],[410,154] ][i-7][0], ty=main?300:[ [326,238],[368,196],[410,154] ][i-7][1]; TR(g,LR(tx+(i%2?80:-80),tx,e),LR(ty+140,ty,e)); OP(g,e); } }
+  if(k===4){ for(let i=0;i<10;i++){ const g=c.$('gl'+i); const e=EZ(u); const main=i<7; const tx=main?200+i*42:[326,368,410][i-7], ty=main?300:[238,196,154][i-7]; TR(g,LR(tx,tx+(i-5)*30,e),LR(ty,ty+((i%3)-1)*60*e,e)); OP(g,1); if(i<4) water(i,true,tx+20,ty-90*(1-e)+20, 1-e); } }
+  if(k===2){ const n=Math.floor(CL(u*1.5,0,1)*10); for(let i=0;i<10;i++){ const g=c.$('am'+i); const inC=i<n; TR(g,inC?250+i*36:300+((i*97)%500),inC?280:120+((i*61)%60)); OP(g,u<.7?1:0); }
+    const f=CL((u-.7)/.3,0,1); const pf=c.$('pf'); OP(pf,u>=.7?1:0); if(u>=.7){ let d=''; for(let j=0;j<=50;j++){ const s=j/50; const x0=250+s*324, y0=280; const bx=420+Math.cos(s*9)*90*(1-s*.3), by=280+Math.sin(s*9)*80*(1-s*.3); d+=(j?'L':'M')+f1(LR(x0,bx,f))+','+f1(LR(y0,by,f)); } pf.setAttribute('d',d); } }
+  if(k===3){ TR(c.$('gly'),0,0); c.$('Lp').setAttribute('transform','translate(300,280)'); for(let i=0;i<3;i++){ const e=EZ(CL(u*1.5-i*.15,0,1)); TR(c.$('fa'+i),LR(400,34,e),(i-1)*70); if(e>.95) water(i,true,330,250+(i-1)*70,CL((u*1.5-i*.15-1)*2,0,1)); } }
+  c.$('blb').textContent=['glucose + glucose → maltose + H₂O','amylose (onvertakt) + amylopectine (vertakt)','aminozuren → eiwit','glycerol + 3 vetzuren → triglyceride + 3 H₂O','hydrolyse: water wordt gebruikt'][k];
+ }};
+/* ================= ECHTE FOTO'S ================= */
+const IMG = {}, VID = {};   /* worden gevuld met ingebedde echte afbeeldingen en video's */
+const VIDEOS = {};
+const PHOTOS = {};
+function renderPhoto(view,id){
+  const P=PHOTOS[id]; const im=IMG[P.img];
+  let zones=''; for(const pid in P.parts){ const z=P.parts[pid]; zones+=hot(pid,(z.zone||[]).map(d=>`<path class="zone" d="${d}"/>`).join(''),z.lab?lab(...z.lab):''); }
+  view.innerHTML=`<div class="photo"><svg viewBox="0 0 ${im.w} ${im.h}" xmlns="http://www.w3.org/2000/svg" style="--fs:${Math.round(18*im.w/900)}px;--sw:${(4.5*im.w/900).toFixed(1)}px;--lw:${(2*im.w/900).toFixed(1)}"><image href="${im.src}" width="${im.w}" height="${im.h}"/>${zones}</svg><div class="credit">📷 ${im.credit}</div></div>`;
+}
+function renderVideo(view,id){
+  const V=VIDEOS[id], v=VID[V.vid];
+  view.innerHTML=`<div class="photo"><video src="${v.src}" controls autoplay muted loop playsinline style="width:100%;max-height:60vh;border-radius:14px;background:#000"></video><div class="credit">🎬 ${v.credit}</div></div>`;
+}
+/* hulpjes voor klikzones op echte foto's (coördinaten in pixels van de foto) */
+const ZE=(cx,cy,rx,ry)=>`M${cx-rx},${cy} a${rx},${ry} 0 1,0 ${rx*2},0 a${rx},${ry} 0 1,0 ${-rx*2},0 Z`;
+const ZP=pts=>'M'+pts.map(p=>p.join(',')).join(' L')+' Z';
+const ZR=(x,y,w,h)=>`M${x},${y} h${w} v${h} h${-w} Z`;
+/* zone-definitie: {name, fn, to, tab, org, zone:[paths], lab:[x1,y1,x2,y2,'tekst',anchor]} */
+function photo(id,img,parts,opts){ PHOTOS[id]=Object.assign({img,parts},opts||{}); }
+/* echte microscoopvideo's per scherm */
+VIDEOS.o_vacuole={vid:'v_vacuole',title:'Echte kloppende vacuole (pantoffeldiertje)',txt:'Een levend <b>pantoffeldiertje</b> (eencellige) onder de microscoop. Kijk naar de stervormige <b>kloppende vacuole</b>: ze vult zich met water en perst het daarna naar buiten. Eencelligen hebben ook <b>voedselvacuolen</b>.'};
+VIDEOS.m_transport={vid:'v_plasmo',title:'Echte plasmolyse (rode ui)',txt:'Cellen van een <b>rode ui</b> onder de microscoop in een <b>hypertone</b> oplossing. Water verlaat de vacuole (osmose: water gaat naar de hypertone kant), de gekleurde inhoud krimpt en het membraan komt los van de celwand: <b>plasmolyse</b>.'};
+VIDEOS.o_celwand={vid:'v_plasmo',title:'Echte plasmolyse (rode ui)',txt:'De <b>celwand</b> blijft staan, maar de inhoud van de cel (membraan + vacuole) krimpt in een hypertone oplossing: <b>plasmolyse</b>. Zo zie je duidelijk het verschil tussen celwand en celmembraan.'};
+VIDEOS.o_cytoplasma={vid:'v_stream',title:'Echte cytoplasmastroming (waterpest)',txt:'Levende bladcellen van <b>waterpest</b> (Egeria). De groene <b>chloroplasten</b> worden meegevoerd door het bewegende <b>cytosol</b>. Cytoplasma = cytosol + organellen.'};
+VIDEOS.o_cytoskelet={vid:'v_stream',title:'Echte beweging in een levende cel',txt:'De organellen (groene chloroplasten) bewegen door de cel. Het <b>cytoskelet</b> zorgt voor <b>organisatie en beweging</b> in de cel.'};
+VIDEOS.o_centriool={vid:'v_mitosis',title:'Echte celdeling (confocale microscoop)',txt:'Een echte <b>celdeling</b> gefilmd met een microscoop: het DNA wordt naar twee kanten getrokken door <b>microtubuli</b>. In dierlijke cellen spelen de <b>centriolen</b> hierbij een rol.'};
+VIDEOS.o_plastiden={vid:'v_stream',title:'Echte chloroplasten in een levende cel',txt:'De groene bolletjes zijn echte <b>chloroplasten</b> (met chlorofyl) in bladcellen van waterpest. Ze bewegen mee met het cytosol.'};
+/* =====================================================================
    ENGINE
    ===================================================================== */
-const S = { path:['body'], mode:'explore', cel:'dier', tab:{}, busy:false, find:null, labelQ:null };
+const S = { path:['body'], mode:'explore', cel:'dier', tab:{}, view:{}, busy:false, find:null, labelQ:null };
+const ANIM_OF={o_kern:'kern',o_ribosoom:'ribosoom',o_rer:'rer',o_ger:'ger',o_golgi:'golgi',o_lyso:'lyso',o_mito:'mito',o_plastiden:'plastiden',o_vacuole:'vacuole',o_cytoskelet:'cytoskelet',o_centriool:'centriool',o_membraan:'membraan',o_celwand:'celwand',o_cytoplasma:'cytoplasma',stamcellen:'stam',cellen:'kern',m_bio:'bouw'};
+function viewsOf(id){ const v=[]; if(PHOTOS[id]&&IMG[PHOTOS[id].img]) v.push('photo'); if(VIDEOS[id]&&VID[VIDEOS[id].vid]) v.push('video'); if(ANIM_OF[id]) v.push('anim'); v.push('parts'); return v; }
+function viewOf(id){ const vs=viewsOf(id); if(S.mode==='labels'||S.mode==='find'){ if(vs[0]==='photo'&&S.view[id]!=='parts') return 'photo'; return 'parts'; } const v=S.view[id]; return vs.includes(v)?v:vs[0]; }
 const $ = id => document.getElementById(id);
 const view=$('view'), panel=$('panel');
 const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1558,7 +2150,7 @@ function renderProg(){
 const cur=()=>S.path[S.path.length-1];
 const scr=id=>SCREENS[id||cur()];
 const titleOf=id=>{ const s=SCREENS[id]; return typeof s.title==='function'?s.title():s.title; };
-function partsOf(id){ const s=scr(id); if(!s) return {}; return typeof s.parts==='function'?s.parts():(s.parts||{}); }
+function partsOf(id){ const s=scr(id); if(!s) return {}; if(PHOTOS[id]&&id===cur()&&viewOf(id)==='photo') return PHOTOS[id].parts; return typeof s.parts==='function'?s.parts():(s.parts||{}); }
 function partDef(pid,id){ const d=partsOf(id)[pid]; if(!d) return null; const o=d.org?ORG[d.org]:null; return Object.assign({id:pid},d,{name:d.name||(o&&o.name)||pid, fn:d.fn||(o&&o.fn)||''}); }
 const shuffle=a=>{ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\(.*?\)/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -1601,7 +2193,13 @@ function renderScreen(){
   stopAnim();
   const id=cur(), s=scr();
   $('lvl').textContent=s.lvl; $('title').textContent=titleOf(id); $('hint').textContent=s.hint||'';
-  if(s.render) s.render(view); else view.innerHTML=s.draw();
+  const vw=viewOf(id), vs=viewsOf(id);
+  $('vsw').innerHTML= vs.length>1? vs.map(v=>`<button data-v="${v}" class="${v===vw?'on':''}">${{anim:'▶ Animatie',parts:'✏️ Schema',photo:'📷 Echte foto',video:'🎬 Echte video'}[v]}</button>`).join(''):'';
+  $('vsw').querySelectorAll('button').forEach(b=>b.onclick=()=>{ S.view[id]=b.dataset.v; if(S.mode!=='explore'&&b.dataset.v==='anim') setMode('explore'); renderScreen(); anim('fade'); });
+  if(vw==='anim') mountPlayer(view, ANIM_OF[id]);
+  else if(vw==='photo') renderPhoto(view,id);
+  else if(vw==='video') renderVideo(view,id);
+  else if(s.render) s.render(view); else view.innerHTML=s.draw();
   view.scrollTop=0;
   view.classList.toggle('hide-labels',S.mode==='labels');
   view.querySelectorAll('.hot[data-part]').forEach(e=>{
@@ -1614,7 +2212,7 @@ function renderScreen(){
   renderCrumbs();
   document.querySelectorAll('#celtype button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.cel));
   $('backBtn').disabled=S.path.length<2;
-  if(S.mode==='find') startFind(); else if(S.mode==='labels') labelsIntro(); else setPanel(screenInfo());
+  if(S.mode==='find') startFind(); else if(S.mode==='labels') labelsIntro(); else if(vw==='anim') setPanel(animPanel(ANIM_OF[id])+screenInfo()); else if(vw==='video') setPanel(`<div class="card"><h2>🎬 ${VIDEOS[id].title}</h2><p>${VIDEOS[id].txt}</p></div>`+screenInfo()); else setPanel(screenInfo());
 }
 function renderCrumbs(){
   $('crumbs').innerHTML=S.path.map((id,i)=>`<li><button data-i="${i}"><small>${SCREENS[id].lvl}</small>${titleOf(id)}</button></li>`).join('');
@@ -1783,6 +2381,8 @@ function setMode(m){
   if(m==='quiz'){ openQuiz(cur()); return; }
   if(m==='tf'){ openTF(); return; }
   S.mode=m; S.find=null;
+  if((m==='labels'||m==='find')&&S.view[cur()]==='anim'){ S.view[cur()]='parts'; }
+  if(m==='labels'||m==='find'||m==='explore'){ renderScreen(); }
   view.classList.toggle('hide-labels',m==='labels');
   view.querySelectorAll('.hot').forEach(e=>e.classList.remove('sel','ok','bad','reveal'));
   if(m==='find') startFind(); else if(m==='labels') labelsIntro(); else setPanel(screenInfo());
